@@ -1,0 +1,1 @@
+-- Placeholder so Flyway has a first version. Real tables start at V2.
