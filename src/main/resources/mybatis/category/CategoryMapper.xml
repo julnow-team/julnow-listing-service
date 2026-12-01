@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.julnow.listing.mapper.category.CategoryMapper">
+
+    <resultMap id="categoryResult" type="com.julnow.listing.model.category.Category">
+        <id property="id" column="id"/>
+        <result property="code" column="code"/>
+        <result property="name" column="name"/>
+        <result property="imageUrl" column="image_url"/>
+        <!-- One row per subcategory, MyBatis groups them by category id -->
+        <collection property="subcategories" ofType="com.julnow.listing.model.category.Subcategory"
+                    columnPrefix="sub_" notNullColumn="id">
+            <id property="id" column="id"/>
+            <result property="code" column="code"/>
+            <result property="name" column="name"/>
+            <result property="defaultPriceUnit" column="default_price_unit"/>
+        </collection>
+    </resultMap>
+
+    <!-- One query for everything (no N+1). LEFT JOIN on the requested locale, then COALESCE to the en name -->
+    <select id="findAllActive" resultMap="categoryResult">
+        SELECT c.id,
+               c.code,
+               COALESCE(ct.name, ct_en.name) AS name,
+               c.image_url,
+               s.id                          AS sub_id,
+               s.code                        AS sub_code,
+               COALESCE(st.name, st_en.name) AS sub_name,
+               s.default_price_unit          AS sub_default_price_unit
+        FROM categories c
+        LEFT JOIN category_translations ct ON ct.category_id = c.id AND ct.locale = #{locale}
+        LEFT JOIN category_translations ct_en ON ct_en.category_id = c.id AND ct_en.locale = 'en'
+        LEFT JOIN subcategories s ON s.category_id = c.id AND s.is_active = TRUE
+        LEFT JOIN subcategory_translations st ON st.subcategory_id = s.id AND st.locale = #{locale}
+        LEFT JOIN subcategory_translations st_en ON st_en.subcategory_id = s.id AND st_en.locale = 'en'
+        WHERE c.is_active = TRUE
+        ORDER BY c.sort_order, c.id, s.sort_order, s.id
+    </select>
+
+</mapper>
