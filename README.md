@@ -1,7 +1,31 @@
 # julnow-listing-service
-JulNow listing microservice: category, listing, photo, review, wishlist
+JulNow listing microservice: category, listing, review, wishlist
 
 Port 8082, database `julnow_listing` (Postgres on localhost:5433, see julnow-infra).
+
+## Modules
+
+- `category`: Rental, Stay, Travel and their sub types
+- `listing`: listings and their photos
+- `review`: reviews and ratings on a listing
+- `wishlist`: saved listings of a tenant
+
+## Folders
+
+Same layout as auth-service, one sub folder per module:
+
+```
+com.julnow.listing
+├── controller/
+├── service/service/       interfaces
+├── service/serviceImpl/
+├── mapper/<module>/       SQL in resources/mybatis/<module>/XxxMapper.xml
+├── model/<module>/
+├── model/dto/request/<module>/<feature>/
+├── model/dto/response/<module>/<feature>/
+├── common/
+└── config/
+```
 
 ## Run
 
