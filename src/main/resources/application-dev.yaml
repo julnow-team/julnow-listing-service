@@ -1,0 +1,4 @@
+# Shows the SQL and its parameters from the MyBatis mappers
+logging:
+  level:
+    com.julnow.listing.mapper: debug
