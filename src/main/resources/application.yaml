@@ -20,6 +20,11 @@ mybatis:
     # column created_at -> field createdAt
     map-underscore-to-camel-case: true
 
+julnow:
+  internal:
+    # Shared with booking-service. No default, the service does not start without it (dev profile has its own)
+    secret: ${INTERNAL_API_SECRET}
+
 management:
   endpoints:
     web:

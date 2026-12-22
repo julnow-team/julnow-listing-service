@@ -50,6 +50,10 @@ Checks:
 | `DB_PORT` | `5433` |
 | `DB_USERNAME` | `julnow` |
 | `DB_PASSWORD` | `julnow_dev_password` |
+| `INTERNAL_API_SECRET` | none, only the `dev` profile has one (`bootRun` uses it) |
+
+`INTERNAL_API_SECRET` is the shared secret for `/internal/**` (header `X-Internal-Secret`, at least 32 bytes). booking-service needs the same text.
+Without it and without the `dev` profile the service does not start.
 
 ## Database changes
 

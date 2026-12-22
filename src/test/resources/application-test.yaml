@@ -1,0 +1,3 @@
+julnow:
+  internal:
+    secret: test-only-internal-secret-for-gradle-tests-01

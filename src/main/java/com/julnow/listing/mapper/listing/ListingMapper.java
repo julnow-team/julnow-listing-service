@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.julnow.listing.model.listing.InternalListing;
 import com.julnow.listing.model.listing.ListingDetail;
 import com.julnow.listing.model.listing.ListingSummary;
 
@@ -28,4 +29,7 @@ public interface ListingMapper {
 
     // Public detail with photos. Empty when the listing is not ACTIVE
     Optional<ListingDetail> findActiveById(Long id);
+
+    // For other services: any status, the service checks it
+    Optional<InternalListing> findInternalById(Long id);
 }
