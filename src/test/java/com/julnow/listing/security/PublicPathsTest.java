@@ -9,39 +9,39 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.julnow.listing.TestListings;
+
 // Which paths a guest can open, and that their neighbours still need login
 @SpringBootTest
 @AutoConfigureMockMvc
+@Transactional
 @Import(PublicPathsTest.TestListingController.class)
 class PublicPathsTest {
 
-    // Only for this test, until the real listing endpoints exist (T13, T29).
-    // {id} takes any text on purpose: only the security rule may keep "abc" out
+    // Only for this test, until the owner endpoints exist (T29)
     @RestController
     static class TestListingController {
 
         @GetMapping("/api/listings/mine")
         String mine() {
             return "mine";
-        }
-
-        @GetMapping("/api/listings/{id}")
-        String detail(@PathVariable String id) {
-            return id;
         }
 
         @PostMapping("/api/listings")
@@ -60,17 +60,24 @@ class PublicPathsTest {
         }
     }
 
-    private static final List<String> PUBLIC_PATHS = List.of(
-            "/api/categories",
-            "/api/listings",
-            "/api/listings/12");
+    private List<String> publicPaths;
 
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    // The detail answers 404 without a real listing
+    @BeforeEach
+    void addListing() {
+        long id = TestListings.insert(jdbcTemplate, "ROOM", "Room", "ACTIVE", 1);
+        publicPaths = List.of("/api/categories", "/api/listings", "/api/listings/" + id);
+    }
+
     @Test
     void publicPathsOpenWithoutHeaders() throws Exception {
-        for (String path : PUBLIC_PATHS) {
+        for (String path : publicPaths) {
             mockMvc.perform(get(path)).andExpect(status().isOk());
         }
     }
@@ -78,14 +85,14 @@ class PublicPathsTest {
     // Broken headers must not turn a public path into a 401
     @Test
     void publicPathsOpenWithGarbageHeaders() throws Exception {
-        for (String path : PUBLIC_PATHS) {
+        for (String path : publicPaths) {
             mockMvc.perform(garbageHeaders(get(path))).andExpect(status().isOk());
         }
     }
 
     @Test
     void publicPathsOpenWithForgedAdminHeaders() throws Exception {
-        for (String path : PUBLIC_PATHS) {
+        for (String path : publicPaths) {
             mockMvc.perform(get(path)
                             .header("X-User-Id", "1")
                             .header("X-User-Role", "ADMIN")
@@ -96,7 +103,7 @@ class PublicPathsTest {
 
     @Test
     void publicPathsOpenWithBadAuthorizationHeader() throws Exception {
-        for (String path : PUBLIC_PATHS) {
+        for (String path : publicPaths) {
             mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer garbage"))
                     .andExpect(status().isOk());
         }

@@ -1,10 +1,12 @@
 package com.julnow.listing.mapper.listing;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.julnow.listing.model.listing.ListingDetail;
 import com.julnow.listing.model.listing.ListingSummary;
 
 // SQL is in resources/mybatis/listing/ListingMapper.xml
@@ -23,4 +25,7 @@ public interface ListingMapper {
     long countActive(@Param("category") String category,
                      @Param("subcategory") String subcategory,
                      @Param("keyword") String keyword);
+
+    // Public detail with photos. Empty when the listing is not ACTIVE
+    Optional<ListingDetail> findActiveById(Long id);
 }
