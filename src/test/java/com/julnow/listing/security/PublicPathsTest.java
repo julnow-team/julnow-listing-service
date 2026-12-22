@@ -29,15 +29,10 @@ import org.springframework.web.bind.annotation.RestController;
 @Import(PublicPathsTest.TestListingController.class)
 class PublicPathsTest {
 
-    // Only for this test, until the real listing endpoints exist (T12, T13, T29).
+    // Only for this test, until the real listing endpoints exist (T13, T29).
     // {id} takes any text on purpose: only the security rule may keep "abc" out
     @RestController
     static class TestListingController {
-
-        @GetMapping("/api/listings")
-        String list() {
-            return "list";
-        }
 
         @GetMapping("/api/listings/mine")
         String mine() {

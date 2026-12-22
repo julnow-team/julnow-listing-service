@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.julnow.listing.mapper.listing.ListingMapper">
+
+    <!-- Shared by the list and the count, so the total always matches the items -->
+    <sql id="activeListings">
+        FROM listings l
+        JOIN subcategories s ON s.id = l.subcategory_id
+        JOIN categories c ON c.id = s.category_id
+        WHERE l.status = 'ACTIVE'
+        <if test="category != null">
+            AND c.code = #{category}
+        </if>
+        <if test="subcategory != null">
+            AND s.code = #{subcategory}
+        </if>
+        <if test="keyword != null">
+            AND l.title ILIKE '%' || #{keyword} || '%'
+        </if>
+    </sql>
+
+    <select id="findActive" resultType="com.julnow.listing.model.listing.ListingSummary">
+        SELECT l.id,
+               l.title,
+               c.code AS category,
+               s.code AS subcategory,
+               l.price,
+               l.price_unit,
+               l.discount_type,
+               l.discount_value,
+               l.province,
+               l.area,
+               l.availability,
+               (SELECT p.url
+                FROM listing_photos p
+                WHERE p.listing_id = l.id AND p.sort_order = 0) AS cover_url,
+               l.rating_avg,
+               l.rating_count,
+               l.created_at
+        <include refid="activeListings"/>
+        ORDER BY l.created_at DESC, l.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countActive" resultType="long">
+        SELECT COUNT(*)
+        <include refid="activeListings"/>
+    </select>
+
+</mapper>
