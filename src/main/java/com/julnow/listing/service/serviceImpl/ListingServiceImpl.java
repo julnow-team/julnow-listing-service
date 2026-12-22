@@ -9,12 +9,15 @@ import org.springframework.transaction.annotation.Transactional;
 import com.julnow.listing.common.ApiException;
 import com.julnow.listing.mapper.listing.ListingMapper;
 import com.julnow.listing.model.dto.response.PageResponse;
+import com.julnow.listing.model.dto.response.listing.InternalListingResponse;
 import com.julnow.listing.model.dto.response.listing.ListingDetailResponse;
 import com.julnow.listing.model.dto.response.listing.ListingPhotoResponse;
 import com.julnow.listing.model.dto.response.listing.ListingSummaryResponse;
 import com.julnow.listing.model.dto.response.listing.PropertyDetailsResponse;
 import com.julnow.listing.model.dto.response.listing.VehicleDetailsResponse;
+import com.julnow.listing.model.listing.InternalListing;
 import com.julnow.listing.model.listing.ListingDetail;
+import com.julnow.listing.model.listing.ListingStatus;
 import com.julnow.listing.model.listing.ListingSummary;
 import com.julnow.listing.model.listing.PropertyDetails;
 import com.julnow.listing.model.listing.VehicleDetails;
@@ -50,7 +53,22 @@ public class ListingServiceImpl implements ListingService {
     public ListingDetailResponse findActiveById(Long id) {
         return listingMapper.findActiveById(id)
                 .map(this::toResponse)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LISTING_NOT_FOUND", "Listing not found"));
+                .orElseThrow(ListingServiceImpl::notFound);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public InternalListingResponse findInternalById(Long id) {
+        InternalListing listing = listingMapper.findInternalById(id).orElseThrow(ListingServiceImpl::notFound);
+        // A listing that guests can't see can't be booked
+        if (listing.getStatus() != ListingStatus.ACTIVE) {
+            throw new ApiException(HttpStatus.CONFLICT, "LISTING_NOT_AVAILABLE", "Listing is not active");
+        }
+        return toResponse(listing);
+    }
+
+    private static ApiException notFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "LISTING_NOT_FOUND", "Listing not found");
     }
 
     private ListingSummaryResponse toResponse(ListingSummary listing) {
@@ -101,6 +119,23 @@ public class ListingServiceImpl implements ListingService {
                 toResponse(listing.getProperty()),
                 toResponse(listing.getVehicle()),
                 listing.getCreatedAt());
+    }
+
+    private InternalListingResponse toResponse(InternalListing listing) {
+        return new InternalListingResponse(
+                listing.getId(),
+                listing.getTitle(),
+                listing.getCategory(),
+                listing.getOwnerId(),
+                listing.getStatus(),
+                listing.getAvailability(),
+                listing.getPrice(),
+                listing.getPriceUnit(),
+                listing.getDiscountType(),
+                listing.getDiscountValue(),
+                listing.getFeeType(),
+                listing.getFeeValue(),
+                listing.getMaxGuests());
     }
 
     private PropertyDetailsResponse toResponse(PropertyDetails property) {
