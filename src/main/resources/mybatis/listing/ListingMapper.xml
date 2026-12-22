@@ -2,6 +2,55 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.julnow.listing.mapper.listing.ListingMapper">
 
+    <resultMap id="listingDetailResult" type="com.julnow.listing.model.listing.ListingDetail">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="description" column="description"/>
+        <result property="category" column="category"/>
+        <result property="subcategory" column="subcategory"/>
+        <result property="price" column="price"/>
+        <result property="priceUnit" column="price_unit"/>
+        <result property="discountType" column="discount_type"/>
+        <result property="discountValue" column="discount_value"/>
+        <result property="feeType" column="fee_type"/>
+        <result property="feeValue" column="fee_value"/>
+        <result property="maxGuests" column="max_guests"/>
+        <result property="province" column="province"/>
+        <result property="area" column="area"/>
+        <result property="address" column="address"/>
+        <result property="latitude" column="latitude"/>
+        <result property="longitude" column="longitude"/>
+        <result property="availability" column="availability"/>
+        <result property="ratingAvg" column="rating_avg"/>
+        <result property="ratingCount" column="rating_count"/>
+        <result property="createdAt" column="created_at"/>
+        <association property="property" javaType="com.julnow.listing.model.listing.PropertyDetails"
+                     columnPrefix="prop_">
+            <result property="bedrooms" column="bedrooms"/>
+            <result property="bathrooms" column="bathrooms"/>
+            <result property="sizeM2" column="size_m2"/>
+            <result property="floor" column="floor"/>
+            <result property="facing" column="facing"/>
+            <result property="furnished" column="furnished"/>
+            <result property="buildingAgeYears" column="building_age_years"/>
+            <result property="petFriendly" column="pet_friendly"/>
+            <result property="bedType" column="bed_type"/>
+        </association>
+        <association property="vehicle" javaType="com.julnow.listing.model.listing.VehicleDetails"
+                     columnPrefix="veh_">
+            <result property="make" column="make"/>
+            <result property="model" column="model"/>
+            <result property="year" column="year"/>
+            <result property="spec" column="spec"/>
+        </association>
+        <!-- One row per photo, MyBatis groups them by listing id -->
+        <collection property="photos" ofType="com.julnow.listing.model.listing.ListingPhoto"
+                    columnPrefix="photo_" notNullColumn="id">
+            <result property="url" column="url"/>
+            <result property="sortOrder" column="sort_order"/>
+        </collection>
+    </resultMap>
+
     <!-- Shared by the list and the count, so the total always matches the items -->
     <sql id="activeListings">
         FROM listings l
@@ -45,6 +94,55 @@
     <select id="countActive" resultType="long">
         SELECT COUNT(*)
         <include refid="activeListings"/>
+    </select>
+
+    <!-- Not ACTIVE gives no row, the same as an id that does not exist -->
+    <select id="findActiveById" resultMap="listingDetailResult">
+        SELECT l.id,
+               l.title,
+               l.description,
+               c.code AS category,
+               s.code AS subcategory,
+               l.price,
+               l.price_unit,
+               l.discount_type,
+               l.discount_value,
+               l.fee_type,
+               l.fee_value,
+               l.max_guests,
+               l.province,
+               l.area,
+               l.address,
+               l.latitude,
+               l.longitude,
+               l.availability,
+               l.rating_avg,
+               l.rating_count,
+               l.created_at,
+               pd.bedrooms AS prop_bedrooms,
+               pd.bathrooms AS prop_bathrooms,
+               pd.size_m2 AS prop_size_m2,
+               pd.floor AS prop_floor,
+               pd.facing AS prop_facing,
+               pd.furnished AS prop_furnished,
+               pd.building_age_years AS prop_building_age_years,
+               pd.pet_friendly AS prop_pet_friendly,
+               pd.bed_type AS prop_bed_type,
+               vd.make AS veh_make,
+               vd.model AS veh_model,
+               vd.year AS veh_year,
+               vd.spec AS veh_spec,
+               p.id AS photo_id,
+               p.url AS photo_url,
+               p.sort_order AS photo_sort_order
+        FROM listings l
+        JOIN subcategories s ON s.id = l.subcategory_id
+        JOIN categories c ON c.id = s.category_id
+        LEFT JOIN property_details pd ON pd.listing_id = l.id
+        LEFT JOIN vehicle_details vd ON vd.listing_id = l.id
+        LEFT JOIN listing_photos p ON p.listing_id = l.id
+        WHERE l.id = #{id} AND l.status = 'ACTIVE'
+        ORDER BY p.sort_order
     </select>
 
 </mapper>

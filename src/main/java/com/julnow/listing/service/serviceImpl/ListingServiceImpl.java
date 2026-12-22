@@ -2,13 +2,22 @@ package com.julnow.listing.service.serviceImpl;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.julnow.listing.common.ApiException;
 import com.julnow.listing.mapper.listing.ListingMapper;
 import com.julnow.listing.model.dto.response.PageResponse;
+import com.julnow.listing.model.dto.response.listing.ListingDetailResponse;
+import com.julnow.listing.model.dto.response.listing.ListingPhotoResponse;
 import com.julnow.listing.model.dto.response.listing.ListingSummaryResponse;
+import com.julnow.listing.model.dto.response.listing.PropertyDetailsResponse;
+import com.julnow.listing.model.dto.response.listing.VehicleDetailsResponse;
+import com.julnow.listing.model.listing.ListingDetail;
 import com.julnow.listing.model.listing.ListingSummary;
+import com.julnow.listing.model.listing.PropertyDetails;
+import com.julnow.listing.model.listing.VehicleDetails;
 import com.julnow.listing.service.service.ListingService;
 
 @Service
@@ -36,6 +45,14 @@ public class ListingServiceImpl implements ListingService {
         return PageResponse.of(items, page, size, total);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public ListingDetailResponse findActiveById(Long id) {
+        return listingMapper.findActiveById(id)
+                .map(this::toResponse)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LISTING_NOT_FOUND", "Listing not found"));
+    }
+
     private ListingSummaryResponse toResponse(ListingSummary listing) {
         return new ListingSummaryResponse(
                 listing.getId(),
@@ -53,6 +70,64 @@ public class ListingServiceImpl implements ListingService {
                 listing.getRatingAvg(),
                 listing.getRatingCount(),
                 listing.getCreatedAt());
+    }
+
+    private ListingDetailResponse toResponse(ListingDetail listing) {
+        List<ListingPhotoResponse> photos = listing.getPhotos().stream()
+                .map(photo -> new ListingPhotoResponse(photo.getUrl(), photo.getSortOrder()))
+                .toList();
+        return new ListingDetailResponse(
+                listing.getId(),
+                listing.getTitle(),
+                listing.getDescription(),
+                listing.getCategory(),
+                listing.getSubcategory(),
+                listing.getPrice(),
+                listing.getPriceUnit(),
+                listing.getDiscountType(),
+                listing.getDiscountValue(),
+                listing.getFeeType(),
+                listing.getFeeValue(),
+                listing.getMaxGuests(),
+                listing.getProvince(),
+                listing.getArea(),
+                listing.getAddress(),
+                listing.getLatitude(),
+                listing.getLongitude(),
+                listing.getAvailability(),
+                listing.getRatingAvg(),
+                listing.getRatingCount(),
+                photos,
+                toResponse(listing.getProperty()),
+                toResponse(listing.getVehicle()),
+                listing.getCreatedAt());
+    }
+
+    private PropertyDetailsResponse toResponse(PropertyDetails property) {
+        if (property == null) {
+            return null;
+        }
+        return new PropertyDetailsResponse(
+                property.getBedrooms(),
+                property.getBathrooms(),
+                property.getSizeM2(),
+                property.getFloor(),
+                property.getFacing(),
+                property.getFurnished(),
+                property.getBuildingAgeYears(),
+                property.getPetFriendly(),
+                property.getBedType());
+    }
+
+    private VehicleDetailsResponse toResponse(VehicleDetails vehicle) {
+        if (vehicle == null) {
+            return null;
+        }
+        return new VehicleDetailsResponse(
+                vehicle.getMake(),
+                vehicle.getModel(),
+                vehicle.getYear(),
+                vehicle.getSpec());
     }
 
     // Empty means no filter. Postgres can't read the character 0 in a text, so it is removed

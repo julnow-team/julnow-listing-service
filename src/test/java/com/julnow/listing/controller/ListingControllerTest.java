@@ -2,6 +2,8 @@ package com.julnow.listing.controller;
 
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -98,6 +100,66 @@ class ListingControllerTest {
     void zeroCharacterInAFilterIsNotAnError() throws Exception {
         mockMvc.perform(get("/api/listings").param("q", "room\0").param("category", "\0"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void detail() throws Exception {
+        long id = TestListings.insert(jdbcTemplate, "ROOM", "Room", "ACTIVE", 1);
+        TestListings.addPhoto(jdbcTemplate, id, "https://img.test/1.jpg", 0);
+        jdbcTemplate.update("INSERT INTO property_details (listing_id, bedrooms) VALUES (?, 1)", id);
+
+        JsonNode body = read("/api/listings/" + id);
+
+        assertEquals("Room", body.get("title").asString());
+        assertEquals("https://img.test/1.jpg", body.get("photos").get(0).get("url").asString());
+        assertEquals(1, body.get("property").get("bedrooms").asInt());
+        assertTrue(body.get("vehicle").isNull());
+    }
+
+    // The test listing has a phone number, it must not be in the answer
+    @Test
+    void detailShapeMatchesTheContract() throws Exception {
+        long id = TestListings.insert(jdbcTemplate, "ROOM", "Room", "ACTIVE", 1);
+        TestListings.addPhoto(jdbcTemplate, id, "https://img.test/1.jpg", 0);
+        jdbcTemplate.update("INSERT INTO property_details (listing_id, bedrooms) VALUES (?, 1)", id);
+        jdbcTemplate.update("INSERT INTO vehicle_details (listing_id, make) VALUES (?, 'Honda')", id);
+
+        JsonNode body = read("/api/listings/" + id);
+
+        assertEquals(Set.of("id", "title", "description", "category", "subcategory", "price", "priceUnit",
+                        "discountType", "discountValue", "feeType", "feeValue", "maxGuests", "province", "area",
+                        "address", "latitude", "longitude", "availability", "ratingAvg", "ratingCount", "photos",
+                        "property", "vehicle", "createdAt"),
+                fieldNames(body));
+        assertEquals(Set.of("url", "sortOrder"), fieldNames(body.get("photos").get(0)));
+        assertEquals(Set.of("bedrooms", "bathrooms", "sizeM2", "floor", "facing", "furnished", "buildingAgeYears",
+                "petFriendly", "bedType"), fieldNames(body.get("property")));
+        assertEquals(Set.of("make", "model", "year", "spec"), fieldNames(body.get("vehicle")));
+        assertFalse(body.toString().contains("012345678"));
+    }
+
+    // Same answer for a hidden listing and a missing one, also for the owner
+    @Test
+    void notActiveAndMissingAreTheSame404() throws Exception {
+        List<Long> ids = List.of(
+                TestListings.insert(jdbcTemplate, "ROOM", "Room", "PENDING_REVIEW", 1),
+                TestListings.insert(jdbcTemplate, "ROOM", "Room", "CHANGES_REQUESTED", 1),
+                TestListings.insert(jdbcTemplate, "ROOM", "Room", "REJECTED", 1),
+                TestListings.insert(jdbcTemplate, "ROOM", "Room", "PAUSED", 1),
+                0L);
+        for (Long id : ids) {
+            mockMvc.perform(get("/api/listings/" + id).header("X-User-Id", "7").header("X-User-Role", "OWNER"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("LISTING_NOT_FOUND"))
+                    .andExpect(jsonPath("$.detail").value("Listing not found"));
+        }
+    }
+
+    @Test
+    void tooBigIdIs400() throws Exception {
+        mockMvc.perform(get("/api/listings/99999999999999999999"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
 
     private JsonNode read(String path) throws Exception {

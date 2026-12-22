@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,6 +23,9 @@ import com.julnow.listing.TestListings;
 import com.julnow.listing.model.PriceUnit;
 import com.julnow.listing.model.listing.AmountType;
 import com.julnow.listing.model.listing.Availability;
+import com.julnow.listing.model.listing.Furnished;
+import com.julnow.listing.model.listing.ListingDetail;
+import com.julnow.listing.model.listing.ListingPhoto;
 import com.julnow.listing.model.listing.ListingSummary;
 
 // Runs against the local Postgres, every test is rolled back
@@ -145,6 +149,67 @@ class ListingMapperTest {
 
         assertThrows(DataIntegrityViolationException.class, () -> jdbcTemplate.update(
                 "UPDATE listings SET fee_type = 'PERCENT', fee_value = 101 WHERE id = ?", id));
+    }
+
+    @Test
+    void detailWithPropertyAndPhotosInOrder() {
+        long id = insert("ROOM", "Room", "ACTIVE", 1);
+        TestListings.addPhoto(jdbcTemplate, id, "https://img.test/3.jpg", 2);
+        TestListings.addPhoto(jdbcTemplate, id, "https://img.test/1.jpg", 0);
+        TestListings.addPhoto(jdbcTemplate, id, "https://img.test/2.jpg", 1);
+        jdbcTemplate.update("""
+                INSERT INTO property_details (listing_id, bedrooms, size_m2, furnished, pet_friendly)
+                VALUES (?, 2, 28.5, 'PARTLY', FALSE)""", id);
+        jdbcTemplate.update("UPDATE listings SET fee_type = 'PERCENT', fee_value = 5, latitude = 11.5499 WHERE id = ?", id);
+
+        ListingDetail listing = listingMapper.findActiveById(id).orElseThrow();
+
+        assertEquals("Room", listing.getTitle());
+        assertEquals("RENTAL", listing.getCategory());
+        assertEquals("ROOM", listing.getSubcategory());
+        assertEquals(AmountType.PERCENT, listing.getFeeType());
+        assertEquals(new BigDecimal("5.00"), listing.getFeeValue());
+        assertEquals(new BigDecimal("11.549900"), listing.getLatitude());
+        assertEquals(List.of("https://img.test/1.jpg", "https://img.test/2.jpg", "https://img.test/3.jpg"),
+                listing.getPhotos().stream().map(ListingPhoto::getUrl).toList());
+        assertEquals(2, listing.getProperty().getBedrooms());
+        assertEquals(new BigDecimal("28.50"), listing.getProperty().getSizeM2());
+        assertEquals(Furnished.PARTLY, listing.getProperty().getFurnished());
+        assertEquals(false, listing.getProperty().getPetFriendly());
+        assertNull(listing.getProperty().getBathrooms());
+        assertNull(listing.getVehicle());
+    }
+
+    @Test
+    void detailWithVehicleAndNoPhoto() {
+        long id = insert("CAR", "Car", "ACTIVE", 1);
+        jdbcTemplate.update("INSERT INTO vehicle_details (listing_id, make, model, year) VALUES (?, 'Toyota', 'Prius', 2012)", id);
+
+        ListingDetail listing = listingMapper.findActiveById(id).orElseThrow();
+
+        assertEquals("Toyota", listing.getVehicle().getMake());
+        assertEquals("Prius", listing.getVehicle().getModel());
+        assertEquals(2012, listing.getVehicle().getYear());
+        assertNull(listing.getProperty());
+        assertTrue(listing.getPhotos().isEmpty());
+    }
+
+    // A row with only empty fields has nothing to show
+    @Test
+    void emptyPropertyRowIsNull() {
+        long id = insert("ROOM", "Room", "ACTIVE", 1);
+        jdbcTemplate.update("INSERT INTO property_details (listing_id) VALUES (?)", id);
+
+        assertNull(listingMapper.findActiveById(id).orElseThrow().getProperty());
+    }
+
+    @Test
+    void detailIsEmptyWhenNotActive() {
+        for (String status : List.of("PENDING_REVIEW", "CHANGES_REQUESTED", "REJECTED", "PAUSED")) {
+            long id = insert("ROOM", "Room", status, 1);
+
+            assertTrue(listingMapper.findActiveById(id).isEmpty(), status);
+        }
     }
 
     private long insert(String subcategory, String title, String status, int daysAgo) {
