@@ -40,6 +40,8 @@ Checks:
 - Health: http://localhost:8082/actuator/health shows `UP`
 - Swagger: http://localhost:8082/swagger-ui/index.html
 
+`bootRun` uses the `dev` profile. On an empty database it adds demo listings (`config/ListingSeeder`).
+
 ## Settings (all optional in dev)
 
 | Variable | Default |
