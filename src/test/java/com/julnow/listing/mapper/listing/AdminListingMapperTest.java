@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.mybatis.spring.boot.test.autoconfigure.MybatisTest;
@@ -21,6 +23,8 @@ import com.julnow.listing.model.PriceUnit;
 import com.julnow.listing.model.listing.AdminListingDetail;
 import com.julnow.listing.model.listing.AdminListingPhoto;
 import com.julnow.listing.model.listing.AdminListingSummary;
+import com.julnow.listing.model.listing.FlagCount;
+import com.julnow.listing.model.listing.FlagType;
 import com.julnow.listing.model.listing.ListingStats;
 import com.julnow.listing.model.listing.ListingStatus;
 
@@ -207,6 +211,103 @@ class AdminListingMapperTest {
         assertEquals(count("status = 'CHANGES_REQUESTED'"), stats.getChangesRequested());
         assertEquals(count("status = 'REJECTED'"), stats.getRejected());
         assertEquals(flaggedPending + 1, stats.getFlaggedPending());
+    }
+
+    @Test
+    void submittedTodayStartsAtMidnightInCambodia() {
+        ListingStats before = adminListingMapper.countStats();
+        Map<FlagType, Long> flagsBefore = submittedFlags();
+        long today = insert("ROOM", "Midnight", ListingStatus.PENDING_REVIEW, 0);
+        createdFromMidnight(today, "0 seconds");
+        TestListings.addFlag(jdbcTemplate, today, "BANNED_PHONE", null, false);
+        TestListings.addFlag(jdbcTemplate, today, "PRICE_TOO_HIGH", null, false);
+        TestListings.addFlag(jdbcTemplate, today, "DUPLICATE_PHOTOS", null, true);
+        long resolved = insert("ROOM", "Resolved", ListingStatus.ACTIVE, 0);
+        TestListings.addFlag(jdbcTemplate, resolved, "BANNED_PHONE", null, true);
+        long yesterday = insert("ROOM", "Yesterday", ListingStatus.PENDING_REVIEW, 0);
+        createdFromMidnight(yesterday, "-1 second");
+        TestListings.addFlag(jdbcTemplate, yesterday, "DUPLICATE_PHOTOS", null, false);
+
+        ListingStats stats = adminListingMapper.countStats();
+        Map<FlagType, Long> flags = submittedFlags();
+
+        assertEquals(before.getSubmitted() + 2, stats.getSubmitted());
+        assertEquals(before.getFlaggedSubmitted() + 1, stats.getFlaggedSubmitted());
+        assertEquals(flagsBefore.getOrDefault(FlagType.BANNED_PHONE, 0L) + 1, flags.get(FlagType.BANNED_PHONE));
+        assertEquals(flagsBefore.getOrDefault(FlagType.PRICE_TOO_HIGH, 0L) + 1, flags.get(FlagType.PRICE_TOO_HIGH));
+        assertEquals(flagsBefore.get(FlagType.DUPLICATE_PHOTOS), flags.get(FlagType.DUPLICATE_PHOTOS));
+        // Every unresolved flag is a case, also of an older listing
+        assertEquals(before.getCasesFromSystem() + 3, stats.getCasesFromSystem());
+    }
+
+    @Test
+    void publishedFirstListingCountsAnOwnerOnce() {
+        long before = adminListingMapper.countStats().getPublishedFirstListing();
+        long first = insertOfOwner(990001, "New owner");
+        long second = insertOfOwner(990001, "New owner again");
+        log(first, "APPROVE", 2);
+        log(second, "APPROVE", 1);
+        long old = insertOfOwner(990002, "Old owner");
+        long again = insertOfOwner(990002, "Old owner again");
+        log(old, "APPROVE", 31);
+        log(again, "APPROVE", 1);
+        log(insertOfOwner(990003, "Rejected"), "REJECT", 1);
+
+        assertEquals(before + 1, adminListingMapper.countStats().getPublishedFirstListing());
+    }
+
+    @Test
+    void riskExceptionsAreHighFirstThenNewest() {
+        TestListings.resolveExistingFlags(jdbcTemplate);
+        long twoFlags = insertFlagged("Two flags", 5, "PRICE_TOO_HIGH", "DUPLICATE_PHOTOS");
+        long bannedPhone = insertFlagged("Banned phone", 3, "BANNED_PHONE");
+        long medium = insertFlagged("Medium", 2, "PRICE_TOO_HIGH");
+        // Same created_at as the one above, so the id decides
+        long mediumLater = insertFlagged("Medium later", 2, "DUPLICATE_PHOTOS");
+        insertFlagged("Fifth", 4, "PRICE_TOO_HIGH");
+        long resolved = insert("ROOM", "Resolved", ListingStatus.ACTIVE, 0);
+        TestListings.addFlag(jdbcTemplate, resolved, "BANNED_PHONE", null, true);
+
+        List<AdminListingSummary> listings = adminListingMapper.findRiskExceptions(4);
+
+        assertEquals(List.of(bannedPhone, twoFlags, mediumLater, medium),
+                listings.stream().map(AdminListingSummary::getId).toList());
+        assertEquals("T31x Banned phone", listings.get(0).getTitle());
+        assertEquals("RENTAL", listings.get(0).getCategory());
+        assertEquals("ROOM", listings.get(0).getSubcategory());
+    }
+
+    private long insertFlagged(String title, int daysAgo, String... flagTypes) {
+        long id = insert("ROOM", title, ListingStatus.PENDING_REVIEW, daysAgo);
+        for (String type : flagTypes) {
+            TestListings.addFlag(jdbcTemplate, id, type, null, false);
+        }
+        return id;
+    }
+
+    private long insertOfOwner(long ownerId, String title) {
+        long id = insert("ROOM", title, ListingStatus.ACTIVE, 40);
+        jdbcTemplate.update("UPDATE listings SET owner_id = ? WHERE id = ?", ownerId, id);
+        return id;
+    }
+
+    private void log(long listingId, String action, int daysAgo) {
+        jdbcTemplate.update("""
+                INSERT INTO moderation_logs (listing_id, admin_id, action, created_at)
+                VALUES (?, 3, ?, NOW() - make_interval(days => ?))""", listingId, action, daysAgo);
+    }
+
+    private void createdFromMidnight(long id, String offset) {
+        jdbcTemplate.update("""
+                UPDATE listings
+                SET created_at = date_trunc('day', NOW() AT TIME ZONE 'Asia/Phnom_Penh') AT TIME ZONE 'Asia/Phnom_Penh'
+                                 + CAST(? AS interval)
+                WHERE id = ?""", offset, id);
+    }
+
+    private Map<FlagType, Long> submittedFlags() {
+        return adminListingMapper.countSubmittedFlags().stream()
+                .collect(Collectors.toMap(FlagCount::getFlagType, FlagCount::getCount));
     }
 
     // daysAgo sets updated_at

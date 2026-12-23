@@ -164,6 +164,11 @@
         WHERE id = #{id}
     </update>
 
+    <!-- Midnight in Cambodia, not in the time zone of the server -->
+    <sql id="createdToday">
+        l.created_at &gt;= date_trunc('day', NOW() AT TIME ZONE 'Asia/Phnom_Penh') AT TIME ZONE 'Asia/Phnom_Penh'
+    </sql>
+
     <select id="countStats" resultType="com.julnow.listing.model.listing.ListingStats">
         SELECT COUNT(*) FILTER (WHERE l.status = 'PENDING_REVIEW') AS pending_review,
                COUNT(*) FILTER (WHERE l.status = 'ACTIVE') AS active,
@@ -173,8 +178,48 @@
                COUNT(*) FILTER (WHERE l.status = 'PENDING_REVIEW'
                                   AND EXISTS (SELECT 1
                                               FROM listing_flags f
-                                              WHERE f.listing_id = l.id AND f.resolved = FALSE)) AS flagged_pending
+                                              WHERE f.listing_id = l.id AND f.resolved = FALSE)) AS flagged_pending,
+               COUNT(*) FILTER (WHERE <include refid="createdToday"/>) AS submitted,
+               COUNT(*) FILTER (WHERE <include refid="createdToday"/>
+                                  AND EXISTS (SELECT 1
+                                              FROM listing_flags f
+                                              WHERE f.listing_id = l.id AND f.resolved = FALSE)) AS flagged_submitted,
+               (SELECT COUNT(*) FROM listing_flags WHERE resolved = FALSE) AS cases_from_system,
+               (SELECT COUNT(*)
+                FROM (SELECT owned.owner_id
+                      FROM moderation_logs m
+                      JOIN listings owned ON owned.id = m.listing_id
+                      WHERE m.action = 'APPROVE'
+                      GROUP BY owned.owner_id
+                      HAVING MIN(m.created_at) &gt;= NOW() - INTERVAL '30 days') first_approvals) AS published_first_listing
         FROM listings l
+    </select>
+
+    <select id="countSubmittedFlags" resultType="com.julnow.listing.model.listing.FlagCount">
+        SELECT f.flag_type, COUNT(*) AS count
+        FROM listing_flags f
+        JOIN listings l ON l.id = f.listing_id
+        WHERE f.resolved = FALSE AND <include refid="createdToday"/>
+        GROUP BY f.flag_type
+        ORDER BY count DESC, f.flag_type
+    </select>
+
+    <!-- HIGH is the same rule as AdminListingServiceImpl.level -->
+    <select id="findRiskExceptions" resultType="com.julnow.listing.model.listing.AdminListingSummary">
+        SELECT l.id,
+               l.title,
+               c.code AS category,
+               s.code AS subcategory
+        FROM (SELECT listing_id,
+                     COUNT(*) &gt; 1 OR bool_or(flag_type = 'BANNED_PHONE') AS high
+              FROM listing_flags
+              WHERE resolved = FALSE
+              GROUP BY listing_id) f
+        JOIN listings l ON l.id = f.listing_id
+        JOIN subcategories s ON s.id = l.subcategory_id
+        JOIN categories c ON c.id = s.category_id
+        ORDER BY f.high DESC, l.created_at DESC, l.id DESC
+        LIMIT #{limit}
     </select>
 
 </mapper>

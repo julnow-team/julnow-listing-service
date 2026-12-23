@@ -34,6 +34,11 @@ public final class TestListings {
                 listingId, type, detail, resolved);
     }
 
+    // Closes the flags already in the local database, so a test sees only its own
+    public static void resolveExistingFlags(JdbcTemplate jdbcTemplate) {
+        jdbcTemplate.update("UPDATE listing_flags SET resolved = TRUE WHERE resolved = FALSE");
+    }
+
     // Hides the listings already in the local database, so a test sees only its own
     public static void hideExisting(JdbcTemplate jdbcTemplate) {
         jdbcTemplate.update("UPDATE listings SET status = 'PAUSED' WHERE status = 'ACTIVE'");
