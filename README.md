@@ -60,7 +60,11 @@ Without it and without the `dev` profile the service does not start.
 ## Photos
 
 Uploaded photos are files in `PHOTOS_DIR`, the database has only their link. The folder is not in Git.
-To move the data to another laptop, copy this folder together with the database.
+
+Set `PHOTOS_DIR` to a full path, for example `D:\julnow\photos` (how: `julnow-infra/docs/SETUP.md` A4). The default `./uploads`
+depends on where the service is started, so IntelliJ and `bootRun` can use two different folders.
+
+Back up this folder together with the database, and copy both to move the data to another laptop.
 
 ## Database changes
 
