@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.julnow.listing.mapper.listing.ListingPhotoMapper">
+
+    <select id="findAll" resultType="com.julnow.listing.model.listing.ListingPhoto">
+        SELECT id, url, content_hash, sort_order
+        FROM listing_photos
+        WHERE listing_id = #{listingId}
+        ORDER BY sort_order
+    </select>
+
+    <insert id="insert">
+        INSERT INTO listing_photos (listing_id, url, content_hash, sort_order)
+        VALUES (#{listingId}, #{url}, #{contentHash}, #{sortOrder})
+    </insert>
+
+    <update id="updateSortOrder">
+        UPDATE listing_photos
+        SET sort_order = #{sortOrder}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM listing_photos
+        WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteAll">
+        DELETE FROM listing_photos
+        WHERE listing_id = #{listingId}
+    </delete>
+
+    <!-- The id column makes its own numbers, OVERRIDING keeps the old ones -->
+    <insert id="insertInOrder">
+        INSERT INTO listing_photos (id, listing_id, url, content_hash, sort_order)
+        OVERRIDING SYSTEM VALUE
+        VALUES
+        <foreach collection="photos" item="photo" index="index" separator=", ">
+            (#{photo.id}, #{listingId}, #{photo.url}, #{photo.contentHash}, #{index})
+        </foreach>
+    </insert>
+
+</mapper>

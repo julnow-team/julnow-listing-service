@@ -13,10 +13,10 @@ import com.julnow.listing.mapper.listing.OwnerListingMapper;
 import com.julnow.listing.model.PriceUnit;
 import com.julnow.listing.model.dto.request.listing.ListingRequest;
 import com.julnow.listing.model.dto.response.PageResponse;
-import com.julnow.listing.model.dto.response.listing.ListingPhotoResponse;
 import com.julnow.listing.model.dto.response.listing.ModerationNoteResponse;
 import com.julnow.listing.model.dto.response.listing.MyListingContactResponse;
 import com.julnow.listing.model.dto.response.listing.MyListingDetailResponse;
+import com.julnow.listing.model.dto.response.listing.MyListingPhotoResponse;
 import com.julnow.listing.model.dto.response.listing.MyListingSummaryResponse;
 import com.julnow.listing.model.dto.response.listing.PropertyDetailsResponse;
 import com.julnow.listing.model.dto.response.listing.VehicleDetailsResponse;
@@ -189,8 +189,8 @@ public class OwnerListingServiceImpl implements OwnerListingService {
     }
 
     private MyListingDetailResponse toResponse(MyListing listing) {
-        List<ListingPhotoResponse> photos = listing.getPhotos().stream()
-                .map(photo -> new ListingPhotoResponse(photo.getUrl(), photo.getSortOrder()))
+        List<MyListingPhotoResponse> photos = listing.getPhotos().stream()
+                .map(MyListingPhotoResponse::of)
                 .toList();
         return new MyListingDetailResponse(
                 listing.getId(),

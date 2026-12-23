@@ -46,6 +46,7 @@
         <!-- One row per photo, MyBatis groups them by listing id -->
         <collection property="photos" ofType="com.julnow.listing.model.listing.ListingPhoto"
                     columnPrefix="photo_" notNullColumn="id">
+            <id property="id" column="id"/>
             <result property="url" column="url"/>
             <result property="sortOrder" column="sort_order"/>
         </collection>
