@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.julnow.listing.mapper.listing.AdminListingMapper">
+
+    <resultMap id="adminListingDetailResult" type="com.julnow.listing.model.listing.AdminListingDetail">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="description" column="description"/>
+        <result property="category" column="category"/>
+        <result property="subcategory" column="subcategory"/>
+        <result property="status" column="status"/>
+        <result property="price" column="price"/>
+        <result property="priceUnit" column="price_unit"/>
+        <result property="province" column="province"/>
+        <result property="area" column="area"/>
+        <result property="address" column="address"/>
+        <result property="maxGuests" column="max_guests"/>
+        <result property="contactName" column="contact_name"/>
+        <result property="contactPhone" column="contact_phone"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <association property="property" javaType="com.julnow.listing.model.listing.PropertyDetails"
+                     columnPrefix="prop_">
+            <result property="bedrooms" column="bedrooms"/>
+            <result property="bathrooms" column="bathrooms"/>
+            <result property="sizeM2" column="size_m2"/>
+            <result property="floor" column="floor"/>
+            <result property="facing" column="facing"/>
+            <result property="furnished" column="furnished"/>
+            <result property="buildingAgeYears" column="building_age_years"/>
+            <result property="petFriendly" column="pet_friendly"/>
+            <result property="bedType" column="bed_type"/>
+        </association>
+        <association property="vehicle" javaType="com.julnow.listing.model.listing.VehicleDetails"
+                     columnPrefix="veh_">
+            <result property="make" column="make"/>
+            <result property="model" column="model"/>
+            <result property="year" column="year"/>
+            <result property="spec" column="spec"/>
+        </association>
+        <!-- One row per photo, MyBatis groups them by listing id -->
+        <collection property="photos" ofType="com.julnow.listing.model.listing.AdminListingPhoto"
+                    columnPrefix="photo_" notNullColumn="id">
+            <id property="id" column="id"/>
+            <result property="url" column="url"/>
+            <result property="sortOrder" column="sort_order"/>
+            <result property="duplicate" column="duplicate"/>
+        </collection>
+    </resultMap>
+
+    <!-- Shared by the list and the count, so the total always matches the items -->
+    <sql id="filteredListings">
+        FROM listings l
+        JOIN subcategories s ON s.id = l.subcategory_id
+        JOIN categories c ON c.id = s.category_id
+        <where>
+            <if test="status != null">
+                AND l.status = #{status}
+            </if>
+            <if test="category != null">
+                AND c.code = #{category}
+            </if>
+            <if test="flagged != null">
+                AND #{flagged} = EXISTS (SELECT 1
+                                         FROM listing_flags f
+                                         WHERE f.listing_id = l.id AND f.resolved = FALSE)
+            </if>
+            <if test="keyword != null">
+                AND (l.title ILIKE '%' || #{keyword} || '%'
+                <if test="listingId != null">
+                    OR l.id = #{listingId}
+                </if>
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="findAll" resultType="com.julnow.listing.model.listing.AdminListingSummary">
+        SELECT l.id,
+               l.title,
+               c.code AS category,
+               s.code AS subcategory,
+               l.price,
+               l.price_unit,
+               l.province,
+               l.status,
+               l.created_at,
+               l.updated_at
+        <include refid="filteredListings"/>
+        <choose>
+            <when test="oldestFirst">
+                ORDER BY l.updated_at, l.id
+            </when>
+            <otherwise>
+                ORDER BY l.updated_at DESC, l.id DESC
+            </otherwise>
+        </choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*)
+        <include refid="filteredListings"/>
+    </select>
+
+    <!-- A photo is a duplicate when another listing has the same content_hash. No hash is never a duplicate -->
+    <select id="findById" resultMap="adminListingDetailResult">
+        SELECT l.id,
+               l.title,
+               l.description,
+               c.code AS category,
+               s.code AS subcategory,
+               l.status,
+               l.price,
+               l.price_unit,
+               l.province,
+               l.area,
+               l.address,
+               l.max_guests,
+               l.contact_name,
+               l.contact_phone,
+               l.created_at,
+               l.updated_at,
+               pd.bedrooms AS prop_bedrooms,
+               pd.bathrooms AS prop_bathrooms,
+               pd.size_m2 AS prop_size_m2,
+               pd.floor AS prop_floor,
+               pd.facing AS prop_facing,
+               pd.furnished AS prop_furnished,
+               pd.building_age_years AS prop_building_age_years,
+               pd.pet_friendly AS prop_pet_friendly,
+               pd.bed_type AS prop_bed_type,
+               vd.make AS veh_make,
+               vd.model AS veh_model,
+               vd.year AS veh_year,
+               vd.spec AS veh_spec,
+               p.id AS photo_id,
+               p.url AS photo_url,
+               p.sort_order AS photo_sort_order,
+               EXISTS (SELECT 1
+                       FROM listing_photos other
+                       WHERE other.content_hash = p.content_hash
+                         AND other.listing_id &lt;&gt; p.listing_id) AS photo_duplicate
+        FROM listings l
+        JOIN subcategories s ON s.id = l.subcategory_id
+        JOIN categories c ON c.id = s.category_id
+        LEFT JOIN property_details pd ON pd.listing_id = l.id
+        LEFT JOIN vehicle_details vd ON vd.listing_id = l.id
+        LEFT JOIN listing_photos p ON p.listing_id = l.id
+        WHERE l.id = #{id}
+        ORDER BY p.sort_order
+    </select>
+
+    <select id="lockStatus" resultType="com.julnow.listing.model.listing.ListingStatus">
+        SELECT status
+        FROM listings
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <update id="updateStatus">
+        UPDATE listings
+        SET status = #{status}, updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="countStats" resultType="com.julnow.listing.model.listing.ListingStats">
+        SELECT COUNT(*) FILTER (WHERE l.status = 'PENDING_REVIEW') AS pending_review,
+               COUNT(*) FILTER (WHERE l.status = 'ACTIVE') AS active,
+               COUNT(*) FILTER (WHERE l.status = 'CHANGES_REQUESTED') AS changes_requested,
+               COUNT(*) FILTER (WHERE l.status = 'REJECTED') AS rejected,
+               COUNT(*) FILTER (WHERE l.status = 'PAUSED') AS paused,
+               COUNT(*) FILTER (WHERE l.status = 'PENDING_REVIEW'
+                                  AND EXISTS (SELECT 1
+                                              FROM listing_flags f
+                                              WHERE f.listing_id = l.id AND f.resolved = FALSE)) AS flagged_pending
+        FROM listings l
+    </select>
+
+</mapper>

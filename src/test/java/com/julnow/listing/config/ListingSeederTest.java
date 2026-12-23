@@ -21,6 +21,8 @@ import com.julnow.listing.TestListings;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class ListingSeederTest {
 
+    private static final String CONDO = "Condo near Olympic Stadium";
+
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
@@ -36,20 +38,50 @@ class ListingSeederTest {
         seeder.run(null);
         seeder.run(null);
 
-        assertEquals(11, count("listings"));
+        assertEquals(13, count("listings"));
         assertEquals(9, count("listings WHERE status = 'ACTIVE'"));
-        assertEquals(6, count("property_details"));
+        assertEquals(8, count("property_details"));
         assertEquals(3, count("vehicle_details"));
-        assertEquals(27, count("listing_photos"));
+        assertEquals(32, count("listing_photos"));
+        assertEquals(3, count("listing_flags"));
     }
 
     @Test
-    void tableWithAListingIsLeftAlone() {
-        TestListings.insert(jdbcTemplate, "ROOM", "My own room", "ACTIVE", 1);
+    void tableWithAListingGetsOnlyTheFlaggedOnes() {
+        long id = TestListings.insert(jdbcTemplate, "ROOM", "My own room", "ACTIVE", 1);
+        String before = rowOf(id);
+        ListingSeeder seeder = new ListingSeeder(jdbcTemplate);
+
+        seeder.run(null);
+        seeder.run(null);
+
+        assertEquals(3, count("listings"));
+        assertEquals(2, count("listings WHERE status = 'PENDING_REVIEW'"));
+        assertEquals(3, count("listing_flags"));
+        assertEquals(before, rowOf(id));
+    }
+
+    // The condo is there already (an admin approved it), so it gets no new flag
+    @Test
+    void onlyTheMissingFlaggedListingIsAdded() {
+        long condo = TestListings.insert(jdbcTemplate, "CONDO", CONDO, "ACTIVE", 1);
 
         new ListingSeeder(jdbcTemplate).run(null);
 
-        assertEquals(1, count("listings"));
+        assertEquals(2, count("listings"));
+        assertEquals(0, count("listing_flags WHERE listing_id = " + condo));
+        assertEquals(2, count("listing_flags"));
+    }
+
+    @Test
+    void duplicatePhotosFlagPointsToTheCondo() {
+        new ListingSeeder(jdbcTemplate).run(null);
+
+        Long condo = jdbcTemplate.queryForObject("SELECT id FROM listings WHERE title = ?", Long.class, CONDO);
+        Long matched = jdbcTemplate.queryForObject("""
+                SELECT (detail::json ->> 'matchedListingId')::bigint
+                FROM listing_flags WHERE flag_type = 'DUPLICATE_PHOTOS'""", Long.class);
+        assertEquals(condo, matched);
     }
 
     @Test
@@ -64,6 +96,10 @@ class ListingSeederTest {
 
     private int count(String table) {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
+    }
+
+    private String rowOf(long id) {
+        return jdbcTemplate.queryForObject("SELECT l::text FROM listings l WHERE id = ?", String.class, id);
     }
 
     private static int seedersWith(String profiles) {

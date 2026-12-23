@@ -6,7 +6,7 @@ Port 8082, database `julnow_listing` (Postgres on localhost:5433, see julnow-inf
 ## Modules
 
 - `category`: Rental, Stay, Travel and their sub types
-- `listing`: listings and their photos
+- `listing`: listings and their photos, and the admin review (`/api/admin/listings`)
 - `review`: reviews and ratings on a listing
 - `wishlist`: saved listings of a tenant
 
@@ -41,6 +41,7 @@ Checks:
 - Swagger: http://localhost:8082/swagger-ui/index.html
 
 `bootRun` uses the `dev` profile. On an empty database it adds demo listings (`config/ListingSeeder`).
+It also adds two listings with flags for the admin review, each only when its title is not there yet.
 
 ## Settings (all optional in dev)
 
