@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.julnow.listing.common.ApiException;
+import com.julnow.listing.common.SearchText;
 import com.julnow.listing.mapper.listing.ListingMapper;
 import com.julnow.listing.model.dto.response.PageResponse;
 import com.julnow.listing.model.dto.response.listing.InternalListingResponse;
@@ -19,8 +20,6 @@ import com.julnow.listing.model.listing.InternalListing;
 import com.julnow.listing.model.listing.ListingDetail;
 import com.julnow.listing.model.listing.ListingStatus;
 import com.julnow.listing.model.listing.ListingSummary;
-import com.julnow.listing.model.listing.PropertyDetails;
-import com.julnow.listing.model.listing.VehicleDetails;
 import com.julnow.listing.service.service.ListingService;
 
 @Service
@@ -36,9 +35,9 @@ public class ListingServiceImpl implements ListingService {
     @Transactional(readOnly = true)
     public PageResponse<ListingSummaryResponse> findActive(String category, String subcategory, String keyword,
                                                            int page, int size) {
-        String categoryCode = clean(category);
-        String subcategoryCode = clean(subcategory);
-        String text = escapeLike(clean(keyword));
+        String categoryCode = SearchText.clean(category);
+        String subcategoryCode = SearchText.clean(subcategory);
+        String text = SearchText.escapeLike(SearchText.clean(keyword));
 
         List<ListingSummaryResponse> items = listingMapper
                 .findActive(categoryCode, subcategoryCode, text, size, (long) page * size).stream()
@@ -116,8 +115,8 @@ public class ListingServiceImpl implements ListingService {
                 listing.getRatingAvg(),
                 listing.getRatingCount(),
                 photos,
-                toResponse(listing.getProperty()),
-                toResponse(listing.getVehicle()),
+                PropertyDetailsResponse.of(listing.getProperty()),
+                VehicleDetailsResponse.of(listing.getVehicle()),
                 listing.getCreatedAt());
     }
 
@@ -136,49 +135,5 @@ public class ListingServiceImpl implements ListingService {
                 listing.getFeeType(),
                 listing.getFeeValue(),
                 listing.getMaxGuests());
-    }
-
-    private PropertyDetailsResponse toResponse(PropertyDetails property) {
-        if (property == null) {
-            return null;
-        }
-        return new PropertyDetailsResponse(
-                property.getBedrooms(),
-                property.getBathrooms(),
-                property.getSizeM2(),
-                property.getFloor(),
-                property.getFacing(),
-                property.getFurnished(),
-                property.getBuildingAgeYears(),
-                property.getPetFriendly(),
-                property.getBedType());
-    }
-
-    private VehicleDetailsResponse toResponse(VehicleDetails vehicle) {
-        if (vehicle == null) {
-            return null;
-        }
-        return new VehicleDetailsResponse(
-                vehicle.getMake(),
-                vehicle.getModel(),
-                vehicle.getYear(),
-                vehicle.getSpec());
-    }
-
-    // Empty means no filter. Postgres can't read the character 0 in a text, so it is removed
-    private static String clean(String value) {
-        if (value == null) {
-            return null;
-        }
-        String text = value.replace("\0", "").trim();
-        return text.isEmpty() ? null : text;
-    }
-
-    // "50%" must look for the text 50%, not for anything that starts with 50
-    private static String escapeLike(String value) {
-        if (value == null) {
-            return null;
-        }
-        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

@@ -24,6 +24,16 @@ public final class TestListings {
                 listingId, url, sortOrder);
     }
 
+    public static void addPhotoWithHash(JdbcTemplate jdbcTemplate, long listingId, String hash, int sortOrder) {
+        jdbcTemplate.update("INSERT INTO listing_photos (listing_id, url, content_hash, sort_order) VALUES (?, ?, ?, ?)",
+                listingId, "https://img.test/" + hash + ".jpg", hash, sortOrder);
+    }
+
+    public static void addFlag(JdbcTemplate jdbcTemplate, long listingId, String type, String detail, boolean resolved) {
+        jdbcTemplate.update("INSERT INTO listing_flags (listing_id, flag_type, detail, resolved) VALUES (?, ?, ?, ?)",
+                listingId, type, detail, resolved);
+    }
+
     // Hides the listings already in the local database, so a test sees only its own
     public static void hideExisting(JdbcTemplate jdbcTemplate) {
         jdbcTemplate.update("UPDATE listings SET status = 'PAUSED' WHERE status = 'ACTIVE'");

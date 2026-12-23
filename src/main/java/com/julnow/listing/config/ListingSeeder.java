@@ -12,7 +12,7 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-// Adds demo listings to an empty local database. Never runs on staging or prod
+// Adds demo listings to the local database. Never runs on staging or prod
 @Component
 @Profile("dev & !staging & !prod")
 public class ListingSeeder implements ApplicationRunner {
@@ -30,12 +30,17 @@ public class ListingSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         // Any listing means the data is already there, or someone added their own
         Boolean hasListings = jdbcTemplate.queryForObject("SELECT EXISTS (SELECT 1 FROM listings)", Boolean.class);
-        if (Boolean.TRUE.equals(hasListings)) {
-            return;
+        if (!Boolean.TRUE.equals(hasListings)) {
+            runScript("db/dev/seed_listings.sql");
+            log.info("Added the demo listings");
         }
+        // Also for a table with data: the script checks the title of each listing
+        runScript("db/dev/seed_flagged_listings.sql");
+    }
+
+    private void runScript(String path) {
         ResourceDatabasePopulator script = new ResourceDatabasePopulator(
-                false, false, "UTF-8", new ClassPathResource("db/dev/seed_listings.sql"));
+                false, false, "UTF-8", new ClassPathResource(path));
         DatabasePopulatorUtils.execute(script, jdbcTemplate.getDataSource());
-        log.info("Added the demo listings");
     }
 }
