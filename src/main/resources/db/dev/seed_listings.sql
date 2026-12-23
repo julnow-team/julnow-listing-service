@@ -1,5 +1,5 @@
 -- Demo listings, only for the dev profile (config/ListingSeeder). Not a Flyway migration.
--- owner_id 1001 is made up, there is no such user in auth-service.
+-- owner_id 1001 and 1002 are the demo owners in auth-service (DemoUserSeeder).
 
 INSERT INTO listings (owner_id, subcategory_id, title, description, price, price_unit, discount_type, discount_value,
                       fee_type, fee_value, max_guests, province, area, address, latitude, longitude, status, created_at)

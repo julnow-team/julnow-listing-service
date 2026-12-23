@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.julnow.listing.mapper.listing.OwnerListingMapper">
+
+    <resultMap id="moderationResult" type="com.julnow.listing.model.listing.ModerationLog">
+        <result property="action" column="action"/>
+        <result property="reason" column="reason"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <!-- The public detail columns, plus what only the owner sees -->
+    <resultMap id="myListingResult" type="com.julnow.listing.model.listing.MyListing"
+               extends="com.julnow.listing.mapper.listing.ListingMapper.listingDetailResult">
+        <result property="status" column="status"/>
+        <result property="contactName" column="contact_name"/>
+        <result property="contactPhone" column="contact_phone"/>
+        <result property="contactEmail" column="contact_email"/>
+        <result property="contactTelegram" column="contact_telegram"/>
+        <result property="updatedAt" column="updated_at"/>
+        <association property="moderation" resultMap="moderationResult" columnPrefix="mod_"/>
+    </resultMap>
+
+    <resultMap id="myListingSummaryResult" type="com.julnow.listing.model.listing.MyListingSummary"
+               autoMapping="true">
+        <id property="id" column="id"/>
+        <association property="moderation" resultMap="moderationResult" columnPrefix="mod_"/>
+    </resultMap>
+
+    <!-- The newest decision of an admin, one row at most -->
+    <sql id="latestModeration">
+        LEFT JOIN LATERAL (SELECT ml.action, ml.reason, ml.created_at
+                           FROM moderation_logs ml
+                           WHERE ml.listing_id = l.id
+                           ORDER BY ml.created_at DESC, ml.id DESC
+                           LIMIT 1) m ON TRUE
+    </sql>
+
+    <select id="findType" resultType="com.julnow.listing.model.listing.ListingType">
+        SELECT s.id AS subcategory_id,
+               c.code AS category,
+               s.default_price_unit,
+               s.is_active AND c.is_active AS active
+        FROM subcategories s
+        JOIN categories c ON c.id = s.category_id
+        WHERE s.code = #{subcategory}
+    </select>
+
+    <sql id="ownListings">
+        FROM listings l
+        JOIN subcategories s ON s.id = l.subcategory_id
+        JOIN categories c ON c.id = s.category_id
+    </sql>
+
+    <sql id="ownFilter">
+        WHERE l.owner_id = #{ownerId}
+        <if test="status != null">
+            AND l.status = #{status}
+        </if>
+    </sql>
+
+    <select id="findAll" resultMap="myListingSummaryResult">
+        SELECT l.id,
+               l.title,
+               c.code AS category,
+               s.code AS subcategory,
+               l.status,
+               l.price,
+               l.price_unit,
+               l.discount_type,
+               l.discount_value,
+               l.province,
+               l.area,
+               l.availability,
+               (SELECT p.url
+                FROM listing_photos p
+                WHERE p.listing_id = l.id AND p.sort_order = 0) AS cover_url,
+               l.rating_avg,
+               l.rating_count,
+               l.created_at,
+               l.updated_at,
+               m.action AS mod_action,
+               m.reason AS mod_reason,
+               m.created_at AS mod_created_at
+        <include refid="ownListings"/>
+        <include refid="latestModeration"/>
+        <include refid="ownFilter"/>
+        ORDER BY l.created_at DESC, l.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*)
+        <include refid="ownListings"/>
+        <include refid="ownFilter"/>
+    </select>
+
+    <select id="findById" resultMap="myListingResult">
+        SELECT l.id,
+               l.title,
+               l.description,
+               c.code AS category,
+               s.code AS subcategory,
+               l.status,
+               l.price,
+               l.price_unit,
+               l.discount_type,
+               l.discount_value,
+               l.fee_type,
+               l.fee_value,
+               l.max_guests,
+               l.province,
+               l.area,
+               l.address,
+               l.latitude,
+               l.longitude,
+               l.availability,
+               l.rating_avg,
+               l.rating_count,
+               l.contact_name,
+               l.contact_phone,
+               l.contact_email,
+               l.contact_telegram,
+               l.created_at,
+               l.updated_at,
+               pd.bedrooms AS prop_bedrooms,
+               pd.bathrooms AS prop_bathrooms,
+               pd.size_m2 AS prop_size_m2,
+               pd.floor AS prop_floor,
+               pd.facing AS prop_facing,
+               pd.furnished AS prop_furnished,
+               pd.building_age_years AS prop_building_age_years,
+               pd.pet_friendly AS prop_pet_friendly,
+               pd.bed_type AS prop_bed_type,
+               vd.make AS veh_make,
+               vd.model AS veh_model,
+               vd.year AS veh_year,
+               vd.spec AS veh_spec,
+               p.id AS photo_id,
+               p.url AS photo_url,
+               p.sort_order AS photo_sort_order,
+               m.action AS mod_action,
+               m.reason AS mod_reason,
+               m.created_at AS mod_created_at
+        <include refid="ownListings"/>
+        <include refid="latestModeration"/>
+        LEFT JOIN property_details pd ON pd.listing_id = l.id
+        LEFT JOIN vehicle_details vd ON vd.listing_id = l.id
+        LEFT JOIN listing_photos p ON p.listing_id = l.id
+        WHERE l.id = #{id} AND l.owner_id = #{ownerId}
+        ORDER BY p.sort_order
+    </select>
+
+    <!-- The listing row alone: with a join, a subcategory changed by the other transaction loses the row -->
+    <select id="lockStatus" resultType="com.julnow.listing.model.listing.ListingStatus">
+        SELECT status
+        FROM listings
+        WHERE id = #{id} AND owner_id = #{ownerId}
+        FOR UPDATE
+    </select>
+
+    <!-- Read after the lock, so it sees what the other transaction saved -->
+    <select id="findCurrentType" resultType="com.julnow.listing.model.listing.OwnListingState">
+        SELECT c.code AS category,
+               s.code AS subcategory
+        <include refid="ownListings"/>
+        WHERE l.id = #{id}
+    </select>
+
+    <select id="insert" resultType="long" affectData="true" flushCache="true">
+        INSERT INTO listings (owner_id, subcategory_id, title, description, price, price_unit, discount_type,
+                              discount_value, fee_type, fee_value, max_guests, province, area, address, latitude,
+                              longitude, contact_name, contact_phone, contact_email, contact_telegram,
+                              status, availability)
+        VALUES (#{ownerId}, #{subcategoryId}, #{listing.title}, #{listing.description}, #{listing.price},
+                #{priceUnit}, #{listing.discountType}, #{listing.discountValue}, #{listing.feeType},
+                #{listing.feeValue}, #{listing.maxGuests}, #{listing.province}, #{listing.area},
+                #{listing.address}, #{listing.latitude}, #{listing.longitude}, #{listing.contact.name},
+                #{listing.contact.phone}, #{listing.contact.email}, #{listing.contact.telegram},
+                'PENDING_REVIEW', COALESCE(#{listing.availability,jdbcType=VARCHAR}, 'AVAILABLE'))
+        RETURNING id
+    </select>
+
+    <update id="update">
+        UPDATE listings
+        SET subcategory_id = #{subcategoryId},
+            title = #{listing.title},
+            description = #{listing.description},
+            price = #{listing.price},
+            price_unit = #{priceUnit},
+            discount_type = #{listing.discountType},
+            discount_value = #{listing.discountValue},
+            fee_type = #{listing.feeType},
+            fee_value = #{listing.feeValue},
+            max_guests = #{listing.maxGuests},
+            province = #{listing.province},
+            area = #{listing.area},
+            address = #{listing.address},
+            latitude = #{listing.latitude},
+            longitude = #{listing.longitude},
+            contact_name = #{listing.contact.name},
+            contact_phone = #{listing.contact.phone},
+            contact_email = #{listing.contact.email},
+            contact_telegram = #{listing.contact.telegram},
+            availability = COALESCE(#{listing.availability,jdbcType=VARCHAR}, availability),
+            updated_at = NOW()
+        WHERE id = #{id} AND owner_id = #{ownerId}
+    </update>
+
+    <update id="resubmit">
+        UPDATE listings
+        SET status = 'PENDING_REVIEW', updated_at = NOW()
+        WHERE id = #{id} AND owner_id = #{ownerId} AND status = 'CHANGES_REQUESTED'
+    </update>
+
+    <insert id="insertProperty">
+        INSERT INTO property_details (listing_id, bedrooms, bathrooms, size_m2, floor, facing, furnished,
+                                      building_age_years, pet_friendly, bed_type)
+        VALUES (#{listingId}, #{property.bedrooms}, #{property.bathrooms}, #{property.sizeM2}, #{property.floor},
+                #{property.facing}, #{property.furnished}, #{property.buildingAgeYears}, #{property.petFriendly},
+                #{property.bedType})
+    </insert>
+
+    <insert id="insertVehicle">
+        INSERT INTO vehicle_details (listing_id, make, model, year, spec)
+        VALUES (#{listingId}, #{vehicle.make}, #{vehicle.model}, #{vehicle.year}, #{vehicle.spec})
+    </insert>
+
+    <delete id="deleteProperty">
+        DELETE FROM property_details
+        WHERE listing_id = #{listingId}
+    </delete>
+
+    <delete id="deleteVehicle">
+        DELETE FROM vehicle_details
+        WHERE listing_id = #{listingId}
+    </delete>
+
+</mapper>
