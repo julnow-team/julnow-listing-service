@@ -22,12 +22,15 @@ import com.julnow.listing.model.dto.response.PageResponse;
 import com.julnow.listing.model.dto.response.listing.AdminListingDetailResponse;
 import com.julnow.listing.model.dto.response.listing.AdminListingPhotoResponse;
 import com.julnow.listing.model.dto.response.listing.AdminListingResponse;
+import com.julnow.listing.model.dto.response.listing.FlagCountResponse;
 import com.julnow.listing.model.dto.response.listing.ListingContactResponse;
 import com.julnow.listing.model.dto.response.listing.ListingFlagResponse;
 import com.julnow.listing.model.dto.response.listing.ListingStatsResponse;
 import com.julnow.listing.model.dto.response.listing.ModerationLogResponse;
 import com.julnow.listing.model.dto.response.listing.PropertyDetailsResponse;
+import com.julnow.listing.model.dto.response.listing.RiskExceptionResponse;
 import com.julnow.listing.model.dto.response.listing.StatResponse;
+import com.julnow.listing.model.dto.response.listing.SubmissionStatsResponse;
 import com.julnow.listing.model.dto.response.listing.VehicleDetailsResponse;
 import com.julnow.listing.model.listing.AdminListingDetail;
 import com.julnow.listing.model.listing.AdminListingSummary;
@@ -49,6 +52,7 @@ public class AdminListingServiceImpl implements AdminListingService {
     private static final Logger log = LoggerFactory.getLogger(AdminListingServiceImpl.class);
 
     private static final String CODE_PREFIX = "JN-";
+    private static final int RISK_EXCEPTIONS = 4;
     // 31, JN-31 or jn-31
     private static final Pattern LISTING_ID = Pattern.compile("(?:JN-)?(\\d+)", Pattern.CASE_INSENSITIVE);
 
@@ -98,9 +102,23 @@ public class AdminListingServiceImpl implements AdminListingService {
         byStatus.put(ListingStatus.CHANGES_REQUESTED, stats.getChangesRequested());
         byStatus.put(ListingStatus.REJECTED, stats.getRejected());
         byStatus.put(ListingStatus.PAUSED, stats.getPaused());
+        List<FlagCountResponse> flagCounts = adminListingMapper.countSubmittedFlags().stream()
+                .map(flag -> new FlagCountResponse(flag.getFlagType(), flag.getCount()))
+                .toList();
+        SubmissionStatsResponse submissions =
+                new SubmissionStatsResponse(stats.getSubmitted(), stats.getFlaggedSubmitted(), flagCounts);
         // No status history in the database, so there is no change to show
         return new ListingStatsResponse("30d", new StatResponse(stats.getActive(), null), stats.getPaused(),
+                submissions, stats.getCasesFromSystem(), stats.getPublishedFirstListing(), findRiskExceptions(),
                 byStatus, stats.getFlaggedPending());
+    }
+
+    private List<RiskExceptionResponse> findRiskExceptions() {
+        List<AdminListingSummary> listings = adminListingMapper.findRiskExceptions(RISK_EXCEPTIONS);
+        Map<Long, List<ListingFlag>> flags = findFlags(listings);
+        return listings.stream()
+                .map(listing -> toRiskException(listing, flags.getOrDefault(listing.getId(), List.of())))
+                .toList();
     }
 
     @Override
@@ -208,6 +226,17 @@ public class AdminListingServiceImpl implements AdminListingService {
                 listing.getUpdatedAt());
     }
 
+    private RiskExceptionResponse toRiskException(AdminListingSummary listing, List<ListingFlag> flags) {
+        return new RiskExceptionResponse(
+                listing.getId(),
+                CODE_PREFIX + listing.getId(),
+                listing.getTitle(),
+                listing.getCategory(),
+                listing.getSubcategory(),
+                level(flags),
+                flags.stream().map(this::toListFlag).toList());
+    }
+
     private AdminListingDetailResponse toResponse(AdminListingDetail listing, List<ListingFlag> flags,
                                                   List<ModerationLogResponse> history) {
         List<AdminListingPhotoResponse> photos = listing.getPhotos().stream()
@@ -241,7 +270,7 @@ public class AdminListingServiceImpl implements AdminListingService {
                 listing.getUpdatedAt());
     }
 
-    // The list shows only the percent
+    // The list and the Overview show only the percent
     private ListingFlagResponse toListFlag(ListingFlag flag) {
         Integer percent = flag.getFlagType() == FlagType.PRICE_TOO_HIGH ? readDetail(flag).percentAboveAverage() : null;
         return new ListingFlagResponse(flag.getFlagType(), null, null, percent, null);

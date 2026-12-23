@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Param;
 
 import com.julnow.listing.model.listing.AdminListingDetail;
 import com.julnow.listing.model.listing.AdminListingSummary;
+import com.julnow.listing.model.listing.FlagCount;
 import com.julnow.listing.model.listing.ListingStats;
 import com.julnow.listing.model.listing.ListingStatus;
 
@@ -42,4 +43,10 @@ public interface AdminListingMapper {
     void updateStatus(@Param("id") Long id, @Param("status") ListingStatus status);
 
     ListingStats countStats();
+
+    // Unresolved flags of the listings created today in Cambodia, the biggest count first
+    List<FlagCount> countSubmittedFlags();
+
+    // Listings with unresolved flags, HIGH first and then the newest. Only id, title and the codes are filled
+    List<AdminListingSummary> findRiskExceptions(int limit);
 }

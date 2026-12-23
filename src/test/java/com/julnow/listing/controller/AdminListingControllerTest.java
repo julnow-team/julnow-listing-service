@@ -143,9 +143,37 @@ class AdminListingControllerTest {
 
     @Test
     void statsShapeMatchesTheContract() throws Exception {
+        TestListings.resolveExistingFlags(jdbcTemplate);
+        long mine = TestListings.insert(jdbcTemplate, "ROOM", "T31x Flagged", "PENDING_REVIEW", 0);
+        TestListings.addFlag(jdbcTemplate, mine, "PRICE_TOO_HIGH",
+                "{\"percentAboveAverage\": 43, \"areaAveragePrice\": 315}", false);
+        TestListings.addFlag(jdbcTemplate, mine, "BANNED_PHONE", null, false);
+
         JsonNode body = read(get(LIST + "/stats"));
 
-        assertEquals(Set.of("range", "activeListings", "pausedListings", "byStatus", "flaggedPending"), fieldNames(body));
+        assertEquals(Set.of("range", "activeListings", "pausedListings", "submissions", "casesFromSystem",
+                "publishedFirstListing", "riskExceptions", "byStatus", "flaggedPending"), fieldNames(body));
+        JsonNode submissions = body.get("submissions");
+        assertEquals(Set.of("submitted", "flagged", "flags"), fieldNames(submissions));
+        assertTrue(submissions.get("submitted").asInt() >= 1);
+        assertTrue(submissions.get("flagged").asInt() >= 1);
+        assertEquals(Set.of("type", "count"), fieldNames(submissions.get("flags").get(0)));
+        // Only the two flags above are unresolved
+        assertEquals(2, body.get("casesFromSystem").asInt());
+        assertTrue(body.get("publishedFirstListing").isNumber());
+        assertEquals(1, body.get("riskExceptions").size());
+        JsonNode risk = body.get("riskExceptions").get(0);
+        assertEquals(Set.of("listingId", "code", "title", "categoryCode", "subcategoryCode", "level", "flags"),
+                fieldNames(risk));
+        assertEquals(mine, risk.get("listingId").asLong());
+        assertEquals("JN-" + mine, risk.get("code").asString());
+        assertEquals("T31x Flagged", risk.get("title").asString());
+        assertEquals("RENTAL", risk.get("categoryCode").asString());
+        assertEquals("ROOM", risk.get("subcategoryCode").asString());
+        assertEquals("HIGH", risk.get("level").asString());
+        assertEquals("""
+                [{"type":"PRICE_TOO_HIGH","percentAboveAverage":43},{"type":"BANNED_PHONE"}]""",
+                risk.get("flags").toString());
         assertEquals("30d", body.get("range").asString());
         assertEquals(Set.of("value", "change"), fieldNames(body.get("activeListings")));
         assertTrue(body.get("activeListings").get("change").isNull());
