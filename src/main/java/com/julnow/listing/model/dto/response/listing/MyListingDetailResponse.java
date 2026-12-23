@@ -33,7 +33,7 @@ public record MyListingDetailResponse(
         BigDecimal ratingAvg,
         Integer ratingCount,
         MyListingContactResponse contact,
-        List<ListingPhotoResponse> photos,
+        List<MyListingPhotoResponse> photos,
         PropertyDetailsResponse property,
         VehicleDetailsResponse vehicle,
         ModerationNoteResponse moderation,

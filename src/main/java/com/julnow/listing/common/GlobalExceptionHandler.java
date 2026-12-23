@@ -3,6 +3,7 @@ package com.julnow.listing.common;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -15,6 +16,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -58,6 +62,24 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", detail);
     }
 
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException e) {
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", e.getRequestPartName() + ": is required");
+    }
+
+    // Limits are in application.yaml, spring.servlet.multipart
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleTooLarge() {
+        return build(HttpStatus.CONTENT_TOO_LARGE, "PHOTO_TOO_LARGE", "A photo can be at most 10 MB");
+    }
+
+    // The upload is cut off or not valid. The log helps when the temp folder is the problem
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> handleMultipart(MultipartException e) {
+        log.warn("Could not read an upload: {}", e.getMostSpecificCause().toString());
+        return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "The upload is not valid");
+    }
+
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMediaType() {
         return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE", "Content type is not supported");
@@ -90,7 +112,8 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Something went wrong");
     }
 
+    // Always JSON, also when an image client asks only for image/*
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String code, String detail) {
-        return ResponseEntity.status(status).body(new ErrorResponse(code, detail));
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(new ErrorResponse(code, detail));
     }
 }

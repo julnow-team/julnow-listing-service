@@ -1,5 +1,6 @@
 package com.julnow.listing.security;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -8,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +23,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.annotation.Transactional;
 
 import com.julnow.listing.TestListings;
+import com.julnow.listing.TestPhotos;
+import com.julnow.listing.common.PhotoStorage;
 
 // Which paths a guest can open, and that their neighbours still need login
 @SpringBootTest
@@ -30,6 +34,7 @@ import com.julnow.listing.TestListings;
 class PublicPathsTest {
 
     private List<String> publicPaths;
+    private String photoUrl;
 
     @Autowired
     private MockMvc mockMvc;
@@ -37,11 +42,20 @@ class PublicPathsTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    // The detail answers 404 without a real listing
+    @Autowired
+    private PhotoStorage photoStorage;
+
+    // The detail and the photo answer 404 without a real one
     @BeforeEach
     void addListing() {
         long id = TestListings.insert(jdbcTemplate, "ROOM", "Room", "ACTIVE", 1);
-        publicPaths = List.of("/api/categories", "/api/listings", "/api/listings/" + id);
+        photoUrl = photoStorage.save(TestPhotos.jpeg());
+        publicPaths = List.of("/api/categories", "/api/listings", "/api/listings/" + id, photoUrl);
+    }
+
+    @AfterEach
+    void deletePhoto() {
+        photoStorage.delete(photoUrl);
     }
 
     @Test
@@ -117,6 +131,14 @@ class PublicPathsTest {
                 post("/api/listings"),
                 put("/api/listings/12"),
                 post("/api/listings/12/resubmit"),
+                get("/api/listings/photos"),
+                get("/api/listings/photos/a/b.jpg"),
+                post("/api/listings/photos/a.jpg"),
+                delete("/api/listings/photos/a.jpg"),
+                get("/api/listings/12/photos"),
+                post("/api/listings/12/photos"),
+                delete("/api/listings/12/photos/3"),
+                put("/api/listings/12/photos/order"),
                 post("/api/categories"),
                 get("/api/bookings"));
     }

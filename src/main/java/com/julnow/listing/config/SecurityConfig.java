@@ -72,15 +72,22 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/categories",
                                 "/api/listings",
-                                "/api/listings/{id:\\d+}"
+                                "/api/listings/{id:\\d+}",
+                                "/api/listings/photos/*"
                         ).permitAll()
                         // Owner endpoints: the role is checked here, so 403 comes before a 400 for the body
                         .requestMatchers("/api/listings/mine", "/api/listings/mine/**").hasRole("OWNER")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/listings",
-                                "/api/listings/{id:\\d+}/resubmit"
+                                "/api/listings/{id:\\d+}/resubmit",
+                                "/api/listings/{id:\\d+}/photos"
                         ).hasRole("OWNER")
-                        .requestMatchers(HttpMethod.PUT, "/api/listings/{id:\\d+}").hasRole("OWNER")
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/listings/{id:\\d+}",
+                                "/api/listings/{id:\\d+}/photos/order"
+                        ).hasRole("OWNER")
+                        .requestMatchers(HttpMethod.DELETE, "/api/listings/{id:\\d+}/photos/{photoId:\\d+}")
+                                .hasRole("OWNER")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
 

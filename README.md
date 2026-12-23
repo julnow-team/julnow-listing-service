@@ -6,7 +6,7 @@ Port 8082, database `julnow_listing` (Postgres on localhost:5433, see julnow-inf
 ## Modules
 
 - `category`: Rental, Stay, Travel and their sub types
-- `listing`: listings and their photos, the owner's own listings (`/api/listings/mine`) and the admin review (`/api/admin/listings`)
+- `listing`: listings and their photos (`/api/listings/{id}/photos`), the owner's own listings (`/api/listings/mine`) and the admin review (`/api/admin/listings`)
 - `review`: reviews and ratings on a listing
 - `wishlist`: saved listings of a tenant
 
@@ -51,10 +51,16 @@ It also adds two listings with flags for the admin review, each only when its ti
 | `DB_PORT` | `5433` |
 | `DB_USERNAME` | `julnow` |
 | `DB_PASSWORD` | `julnow_dev_password` |
+| `PHOTOS_DIR` | `./uploads` |
 | `INTERNAL_API_SECRET` | none, only the `dev` profile has one (`bootRun` uses it) |
 
 `INTERNAL_API_SECRET` is the shared secret for `/internal/**` (header `X-Internal-Secret`, at least 32 bytes). booking-service needs the same text.
 Without it and without the `dev` profile the service does not start.
+
+## Photos
+
+Uploaded photos are files in `PHOTOS_DIR`, the database has only their link. The folder is not in Git.
+To move the data to another laptop, copy this folder together with the database.
 
 ## Database changes
 

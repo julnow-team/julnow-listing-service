@@ -1,5 +1,8 @@
 server:
   port: 8082
+  tomcat:
+    # Reads the rest of a photo that is too big, so the client gets the 413 and not a broken connection
+    max-swallow-size: 20MB
 
 spring:
   application:
@@ -13,6 +16,14 @@ spring:
   flyway:
     enabled: true
 
+  servlet:
+    multipart:
+      # One photo per request
+      max-file-size: 10MB
+      max-request-size: 11MB
+      # Only the photo upload reads the parts, the JSON endpoints still answer 415
+      resolve-lazily: true
+
 # SQL lives in src/main/resources/mybatis/<module>/XxxMapper.xml
 mybatis:
   mapper-locations: classpath:mybatis/**/*.xml
@@ -24,6 +35,9 @@ julnow:
   internal:
     # Shared with booking-service. No default, the service does not start without it (dev profile has its own)
     secret: ${INTERNAL_API_SECRET}
+  photos:
+    # Uploaded photos. Copy this folder together with the database
+    dir: ${PHOTOS_DIR:./uploads}
 
 management:
   endpoints:

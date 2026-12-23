@@ -1,3 +1,5 @@
 julnow:
   internal:
     secret: test-only-internal-secret-for-gradle-tests-01
+  photos:
+    dir: ${java.io.tmpdir}/julnow-test-photos
