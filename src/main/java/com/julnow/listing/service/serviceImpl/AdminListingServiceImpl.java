@@ -102,12 +102,12 @@ public class AdminListingServiceImpl implements AdminListingService {
         byStatus.put(ListingStatus.CHANGES_REQUESTED, stats.getChangesRequested());
         byStatus.put(ListingStatus.REJECTED, stats.getRejected());
         byStatus.put(ListingStatus.PAUSED, stats.getPaused());
-        // No status history in the database, so there is no change to show
         List<FlagCountResponse> flagCounts = adminListingMapper.countSubmittedFlags().stream()
                 .map(flag -> new FlagCountResponse(flag.getFlagType(), flag.getCount()))
                 .toList();
         SubmissionStatsResponse submissions =
                 new SubmissionStatsResponse(stats.getSubmitted(), stats.getFlaggedSubmitted(), flagCounts);
+        // No status history in the database, so there is no change to show
         return new ListingStatsResponse("30d", new StatResponse(stats.getActive(), null), stats.getPaused(),
                 submissions, stats.getCasesFromSystem(), stats.getPublishedFirstListing(), findRiskExceptions(),
                 byStatus, stats.getFlaggedPending());

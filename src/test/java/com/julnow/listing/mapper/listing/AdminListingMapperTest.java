@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
+import org.mybatis.spring.SqlSessionTemplate;
 import org.mybatis.spring.boot.test.autoconfigure.MybatisTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -42,6 +43,9 @@ class AdminListingMapperTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private SqlSessionTemplate sqlSession;
 
     @Test
     void everyStatusIsInTheListAndTheFilterPicksOne() {
@@ -215,6 +219,8 @@ class AdminListingMapperTest {
 
     @Test
     void submittedTodayStartsAtMidnightInCambodia() {
+        // Not the time zone of the laptop, else a wrong midnight could pass
+        jdbcTemplate.execute("SET LOCAL TIME ZONE 'UTC'");
         ListingStats before = adminListingMapper.countStats();
         Map<FlagType, Long> flagsBefore = submittedFlags();
         long today = insert("ROOM", "Midnight", ListingStatus.PENDING_REVIEW, 0);
@@ -228,6 +234,8 @@ class AdminListingMapperTest {
         createdFromMidnight(yesterday, "-1 second");
         TestListings.addFlag(jdbcTemplate, yesterday, "DUPLICATE_PHOTOS", null, false);
 
+        // The rows were added without MyBatis, so it would answer from its cache
+        sqlSession.clearCache();
         ListingStats stats = adminListingMapper.countStats();
         Map<FlagType, Long> flags = submittedFlags();
 
@@ -253,6 +261,7 @@ class AdminListingMapperTest {
         log(again, "APPROVE", 1);
         log(insertOfOwner(990003, "Rejected"), "REJECT", 1);
 
+        sqlSession.clearCache();
         assertEquals(before + 1, adminListingMapper.countStats().getPublishedFirstListing());
     }
 
