@@ -19,7 +19,6 @@ import com.julnow.listing.model.dto.response.listing.VehicleDetailsResponse;
 import com.julnow.listing.model.listing.InternalListing;
 import com.julnow.listing.model.listing.ListingDetail;
 import com.julnow.listing.model.listing.ListingStatus;
-import com.julnow.listing.model.listing.ListingSummary;
 import com.julnow.listing.service.service.ListingService;
 
 @Service
@@ -41,7 +40,7 @@ public class ListingServiceImpl implements ListingService {
 
         List<ListingSummaryResponse> items = listingMapper
                 .findActive(categoryCode, subcategoryCode, text, size, (long) page * size).stream()
-                .map(this::toResponse)
+                .map(ListingSummaryResponse::of)
                 .toList();
         long total = listingMapper.countActive(categoryCode, subcategoryCode, text);
         return PageResponse.of(items, page, size, total);
@@ -68,25 +67,6 @@ public class ListingServiceImpl implements ListingService {
 
     private static ApiException notFound() {
         return new ApiException(HttpStatus.NOT_FOUND, "LISTING_NOT_FOUND", "Listing not found");
-    }
-
-    private ListingSummaryResponse toResponse(ListingSummary listing) {
-        return new ListingSummaryResponse(
-                listing.getId(),
-                listing.getTitle(),
-                listing.getCategory(),
-                listing.getSubcategory(),
-                listing.getPrice(),
-                listing.getPriceUnit(),
-                listing.getDiscountType(),
-                listing.getDiscountValue(),
-                listing.getProvince(),
-                listing.getArea(),
-                listing.getAvailability(),
-                listing.getCoverUrl(),
-                listing.getRatingAvg(),
-                listing.getRatingCount(),
-                listing.getCreatedAt());
     }
 
     private ListingDetailResponse toResponse(ListingDetail listing) {

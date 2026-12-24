@@ -8,7 +8,7 @@ Port 8082, database `julnow_listing` (Postgres on localhost:5433, see julnow-inf
 - `category`: Rental, Stay, Travel and their sub types
 - `listing`: listings and their photos (`/api/listings/{id}/photos`), the owner's own listings (`/api/listings/mine`) and the admin review (`/api/admin/listings`)
 - `review`: reviews and ratings on a listing
-- `wishlist`: saved listings of a tenant
+- `wishlist`: saved listings of a tenant or owner (`/api/listings/wishlist`)
 
 ## Folders
 

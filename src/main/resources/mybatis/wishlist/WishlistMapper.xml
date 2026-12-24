@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.julnow.listing.mapper.wishlist.WishlistMapper">
+
+    <!-- Shared by the list and the count, so the total always matches the items -->
+    <sql id="savedListings">
+        FROM wishlists w
+        JOIN listings l ON l.id = w.listing_id
+        JOIN subcategories s ON s.id = l.subcategory_id
+        JOIN categories c ON c.id = s.category_id
+        WHERE w.user_id = #{userId} AND l.status = 'ACTIVE'
+        <if test="category != null">
+            AND c.code = #{category}
+        </if>
+    </sql>
+
+    <!-- SHARE: two users can save the same listing at once, only a change of the listing waits -->
+    <select id="lockActive" resultType="long">
+        SELECT id
+        FROM listings
+        WHERE id = #{listingId} AND status = 'ACTIVE'
+        FOR SHARE
+    </select>
+
+    <insert id="insert">
+        INSERT INTO wishlists (user_id, listing_id)
+        VALUES (#{userId}, #{listingId})
+        ON CONFLICT (user_id, listing_id) DO NOTHING
+    </insert>
+
+    <delete id="delete">
+        DELETE FROM wishlists
+        WHERE user_id = #{userId} AND listing_id = #{listingId}
+    </delete>
+
+    <select id="findAll" resultType="com.julnow.listing.model.listing.ListingSummary">
+        SELECT l.id,
+               l.title,
+               c.code AS category,
+               s.code AS subcategory,
+               l.price,
+               l.price_unit,
+               l.discount_type,
+               l.discount_value,
+               l.province,
+               l.area,
+               l.availability,
+               (SELECT p.url
+                FROM listing_photos p
+                WHERE p.listing_id = l.id AND p.sort_order = 0) AS cover_url,
+               l.rating_avg,
+               l.rating_count,
+               l.created_at
+        <include refid="savedListings"/>
+        ORDER BY w.created_at DESC, w.listing_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*)
+        <include refid="savedListings"/>
+    </select>
+
+    <select id="findListingIds" resultType="long">
+        SELECT w.listing_id
+        FROM wishlists w
+        JOIN listings l ON l.id = w.listing_id
+        WHERE w.user_id = #{userId} AND l.status = 'ACTIVE'
+        ORDER BY w.created_at DESC, w.listing_id DESC
+    </select>
+
+</mapper>
