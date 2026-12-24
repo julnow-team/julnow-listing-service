@@ -88,6 +88,13 @@ public class SecurityConfig {
                         ).hasRole("OWNER")
                         .requestMatchers(HttpMethod.DELETE, "/api/listings/{id:\\d+}/photos/{photoId:\\d+}")
                                 .hasRole("OWNER")
+                        // Wishlist: an owner is an upgraded tenant, so both can save
+                        .requestMatchers(HttpMethod.GET, "/api/listings/wishlist", "/api/listings/wishlist/ids")
+                                .hasAnyRole("TENANT", "OWNER")
+                        .requestMatchers(HttpMethod.PUT, "/api/listings/{id:\\d+}/wishlist")
+                                .hasAnyRole("TENANT", "OWNER")
+                        .requestMatchers(HttpMethod.DELETE, "/api/listings/{id:\\d+}/wishlist")
+                                .hasAnyRole("TENANT", "OWNER")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
 

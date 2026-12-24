@@ -139,6 +139,10 @@ class PublicPathsTest {
                 post("/api/listings/12/photos"),
                 delete("/api/listings/12/photos/3"),
                 put("/api/listings/12/photos/order"),
+                get("/api/listings/wishlist"),
+                get("/api/listings/wishlist/ids"),
+                put("/api/listings/12/wishlist"),
+                delete("/api/listings/12/wishlist"),
                 post("/api/categories"),
                 get("/api/bookings"));
     }
