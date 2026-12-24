@@ -256,6 +256,17 @@ class WishlistControllerTest {
     }
 
     @Test
+    void anIdThatIsNotANumberIs404() throws Exception {
+        for (MockHttpServletRequestBuilder request : List.of(
+                put("/api/listings/abc/wishlist"),
+                delete("/api/listings/abc/wishlist"))) {
+            mockMvc.perform(as(USER, "TENANT", request))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        }
+    }
+
+    @Test
     void publicListAndDetailStayOpen() throws Exception {
         long id = insert("ROOM", "Room", "ACTIVE");
 
