@@ -37,6 +37,7 @@ public class ListingSeeder implements ApplicationRunner {
         // Also for a table with data: these scripts check the title of each listing
         runScript("db/dev/seed_flagged_listings.sql");
         runScript("db/dev/seed_trial_owner_listings.sql");
+        runScript("db/dev/seed_billing_owner_listings.sql");
     }
 
     private void runScript(String path) {
