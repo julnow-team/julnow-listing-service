@@ -1,6 +1,7 @@
 package com.julnow.listing.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -141,7 +142,7 @@ class InternalOwnerListingControllerTest {
     }
 
     private void plan(String planStatus, int limit) {
-        org.mockito.Mockito.reset(authClient);
+        reset(authClient);
         when(authClient.getPlan(OWNER)).thenReturn(new OwnerPlan(OWNER, planStatus, limit));
     }
 

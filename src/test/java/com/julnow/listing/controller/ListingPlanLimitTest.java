@@ -2,6 +2,7 @@ package com.julnow.listing.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -235,13 +236,13 @@ class ListingPlanLimitTest {
     }
 
     private void limit(int limit) {
-        org.mockito.Mockito.reset(authClient);
+        reset(authClient);
         when(authClient.getPlan(anyLong()))
                 .thenAnswer(call -> new OwnerPlan(call.getArgument(0), "ACTIVE", limit));
     }
 
     private void authDown() {
-        org.mockito.Mockito.reset(authClient);
+        reset(authClient);
         when(authClient.getPlan(anyLong())).thenThrow(
                 new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AUTH_SERVICE_UNAVAILABLE", "Down"));
     }

@@ -2,10 +2,10 @@ package com.julnow.listing.controller;
 
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -124,8 +124,8 @@ class AdminListingControllerTest {
         JsonNode body = read(get(LIST + "/" + id));
 
         assertEquals(Set.of("id", "code", "title", "description", "category", "subcategory", "status", "pauseReason",
-                "price", "priceUnit", "province", "area", "address", "maxGuests", "contact", "property", "vehicle", "amenities",
-                "photos", "owner", "level", "flags", "history", "createdAt", "updatedAt"), fieldNames(body));
+                "price", "priceUnit", "province", "area", "address", "maxGuests", "contact", "property", "vehicle",
+                "amenities", "photos", "owner", "level", "flags", "history", "createdAt", "updatedAt"), fieldNames(body));
         assertEquals(Set.of("name", "phone"), fieldNames(body.get("contact")));
         assertEquals("012345678", body.get("contact").get("phone").asString());
         assertEquals(Set.of("bedrooms", "bathrooms", "sizeM2", "floor", "facing", "furnished", "buildingAgeYears",

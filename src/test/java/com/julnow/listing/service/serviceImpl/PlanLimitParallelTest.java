@@ -55,7 +55,7 @@ class PlanLimitParallelTest {
     private AuthClient authClient;
 
     @BeforeEach
-    void planWithOneListing() {
+    void planWithTwoListings() {
         deleteListings();
         when(authClient.getPlan(OWNER)).thenReturn(new OwnerPlan(OWNER, "ACTIVE", 2));
     }
