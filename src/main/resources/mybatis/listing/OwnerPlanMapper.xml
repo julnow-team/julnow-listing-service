@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.julnow.listing.mapper.listing.OwnerPlanMapper">
+
+    <!-- flushCache, so everything read after the lock is fresh -->
+    <select id="lockOwner" resultType="int" flushCache="true">
+        SELECT 1 FROM pg_advisory_xact_lock(#{ownerId})
+    </select>
+
+    <select id="countActive" resultType="int" flushCache="true">
+        SELECT COUNT(*)
+        FROM listings
+        WHERE owner_id = #{ownerId} AND status = 'ACTIVE'
+    </select>
+
+    <update id="pauseForBilling">
+        UPDATE listings
+        SET status = 'PAUSED', pause_reason = 'BILLING', updated_at = NOW()
+        WHERE owner_id = #{ownerId} AND status = 'ACTIVE'
+    </update>
+
+    <update id="reinstate">
+        UPDATE listings
+        SET status = 'ACTIVE', pause_reason = NULL, updated_at = NOW()
+        WHERE id IN (SELECT id
+                     FROM listings
+                     WHERE owner_id = #{ownerId} AND status = 'PAUSED' AND pause_reason = 'BILLING'
+                     ORDER BY id
+                     LIMIT #{limit})
+          AND status = 'PAUSED' AND pause_reason = 'BILLING'
+    </update>
+
+</mapper>

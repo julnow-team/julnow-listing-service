@@ -31,6 +31,8 @@ import com.julnow.listing.model.listing.FlagType;
 import com.julnow.listing.model.listing.ListingFlag;
 import com.julnow.listing.model.listing.ListingStatus;
 import com.julnow.listing.model.listing.ModerationAction;
+import com.julnow.listing.model.listing.PauseReason;
+import com.julnow.listing.service.service.PlanLimitService;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -75,12 +77,13 @@ class AdminListingServiceImplTest {
                 if (MOVES.get(from).contains(action)) {
                     service.moderate(ADMIN, LISTING, new ModerationRequest(action.name(), reason));
 
-                    verify(adminListingMapper).updateStatus(LISTING, NEW_STATUS.get(action));
+                    verify(adminListingMapper).updateStatus(LISTING, NEW_STATUS.get(action),
+                            action == ModerationAction.PAUSE ? PauseReason.ADMIN : null);
                     verify(moderationMapper).resolveFlags(LISTING);
                     verify(moderationMapper).insertLog(LISTING, ADMIN, action, reason);
                 } else {
                     assertError(HttpStatus.CONFLICT, "STATUS_INVALID", action.name(), reason);
-                    verify(adminListingMapper, never()).updateStatus(any(), any());
+                    verify(adminListingMapper, never()).updateStatus(any(), any(), any());
                     verifyNoInteractions(moderationMapper);
                 }
             }
@@ -130,6 +133,8 @@ class AdminListingServiceImplTest {
     void missingListingIs404() {
         when(adminListingMapper.lockStatus(LISTING)).thenReturn(Optional.empty());
 
+        assertError(HttpStatus.NOT_FOUND, "LISTING_NOT_FOUND", "REJECT", "Because");
+        when(adminListingMapper.findOwnerId(LISTING)).thenReturn(Optional.empty());
         assertError(HttpStatus.NOT_FOUND, "LISTING_NOT_FOUND", "APPROVE", null);
     }
 
@@ -207,7 +212,9 @@ class AdminListingServiceImplTest {
     private void resetMappers() {
         adminListingMapper = mock(AdminListingMapper.class);
         moderationMapper = mock(ModerationMapper.class);
-        service = new AdminListingServiceImpl(adminListingMapper, moderationMapper, new ObjectMapper());
+        service = new AdminListingServiceImpl(adminListingMapper, moderationMapper, mock(PlanLimitService.class),
+                new ObjectMapper());
+        when(adminListingMapper.findOwnerId(LISTING)).thenReturn(Optional.of(7L));
         AdminListingDetail listing = mock(AdminListingDetail.class);
         when(adminListingMapper.findById(LISTING)).thenReturn(Optional.of(listing));
     }

@@ -34,8 +34,9 @@ public class ListingSeeder implements ApplicationRunner {
             runScript("db/dev/seed_listings.sql");
             log.info("Added the demo listings");
         }
-        // Also for a table with data: the script checks the title of each listing
+        // Also for a table with data: these scripts check the title of each listing
         runScript("db/dev/seed_flagged_listings.sql");
+        runScript("db/dev/seed_trial_owner_listings.sql");
     }
 
     private void runScript(String path) {

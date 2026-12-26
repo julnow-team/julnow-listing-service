@@ -98,7 +98,7 @@ class InternalListingControllerTest {
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("LISTING_NOT_AVAILABLE"))
                     .andExpect(jsonPath("$.price").doesNotExist());
-            mockMvc.perform(get("/internal/listings/" + id)).andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/internal/listings/" + id)).andExpect(status().isForbidden());
         }
     }
 
@@ -110,15 +110,15 @@ class InternalListingControllerTest {
     }
 
     @Test
-    void noSecretOrWrongSecretIs401() throws Exception {
+    void noSecretOrWrongSecretIs403() throws Exception {
         mockMvc.perform(get(path))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
         for (String wrong : List.of("", " ", "wrong", secret + "x", secret.substring(1), secret.toUpperCase())) {
             mockMvc.perform(get(path).header(SECRET_HEADER, wrong))
-                    .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         }
     }
 
@@ -126,13 +126,13 @@ class InternalListingControllerTest {
     void userHeadersDoNotOpenIt() throws Exception {
         for (String role : List.of("ADMIN", "OWNER", "INTERNAL")) {
             mockMvc.perform(get(path).header("X-User-Id", "7").header("X-User-Role", role))
-                    .andExpect(status().isUnauthorized());
+                    .andExpect(status().isForbidden());
         }
     }
 
     @Test
     void unknownInternalPathNeedsTheSecretToo() throws Exception {
-        mockMvc.perform(get("/internal/anything")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/internal/anything")).andExpect(status().isForbidden());
         mockMvc.perform(get("/internal/anything").header(SECRET_HEADER, secret)).andExpect(status().isNotFound());
     }
 

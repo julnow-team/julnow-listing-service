@@ -4,6 +4,8 @@ import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,11 +25,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.julnow.listing.TestListings;
+import com.julnow.listing.client.AuthClient;
+import com.julnow.listing.client.OwnerPlan;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -49,10 +54,15 @@ class AdminListingControllerTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @MockitoBean
+    private AuthClient authClient;
+
     private long id;
 
     @BeforeEach
     void addListing() {
+        when(authClient.getPlan(anyLong()))
+                .thenAnswer(call -> new OwnerPlan(call.getArgument(0), "ACTIVE", 100));
         id = TestListings.insert(jdbcTemplate, "ROOM", "T31x Room", "PENDING_REVIEW", 1);
         TestListings.addFlag(jdbcTemplate, id, "PRICE_TOO_HIGH",
                 "{\"percentAboveAverage\": 43, \"areaAveragePrice\": 315}", false);
@@ -113,9 +123,9 @@ class AdminListingControllerTest {
 
         JsonNode body = read(get(LIST + "/" + id));
 
-        assertEquals(Set.of("id", "code", "title", "description", "category", "subcategory", "status", "price",
-                "priceUnit", "province", "area", "address", "maxGuests", "contact", "property", "vehicle", "amenities",
-                "photos", "owner", "level", "flags", "history", "createdAt", "updatedAt"), fieldNames(body));
+        assertEquals(Set.of("id", "code", "title", "description", "category", "subcategory", "status", "pauseReason",
+                "price", "priceUnit", "province", "area", "address", "maxGuests", "contact", "property", "vehicle",
+                "amenities", "photos", "owner", "level", "flags", "history", "createdAt", "updatedAt"), fieldNames(body));
         assertEquals(Set.of("name", "phone"), fieldNames(body.get("contact")));
         assertEquals("012345678", body.get("contact").get("phone").asString());
         assertEquals(Set.of("bedrooms", "bathrooms", "sizeM2", "floor", "facing", "furnished", "buildingAgeYears",

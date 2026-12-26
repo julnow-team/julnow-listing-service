@@ -11,6 +11,7 @@ import com.julnow.listing.model.listing.AdminListingSummary;
 import com.julnow.listing.model.listing.FlagCount;
 import com.julnow.listing.model.listing.ListingStats;
 import com.julnow.listing.model.listing.ListingStatus;
+import com.julnow.listing.model.listing.PauseReason;
 
 // SQL is in resources/mybatis/listing/AdminListingMapper.xml
 @Mapper
@@ -37,10 +38,15 @@ public interface AdminListingMapper {
     // Any status, with photos
     Optional<AdminListingDetail> findById(Long id);
 
+    // No lock, the owner of a listing never changes
+    Optional<Long> findOwnerId(Long id);
+
     // Locks the row until the end of the transaction, so two admins can't decide at the same time
     Optional<ListingStatus> lockStatus(Long id);
 
-    void updateStatus(@Param("id") Long id, @Param("status") ListingStatus status);
+    // pauseReason is null for every status but PAUSED
+    void updateStatus(@Param("id") Long id, @Param("status") ListingStatus status,
+                      @Param("pauseReason") PauseReason pauseReason);
 
     ListingStats countStats();
 

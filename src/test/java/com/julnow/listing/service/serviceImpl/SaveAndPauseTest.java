@@ -56,7 +56,7 @@ class SaveAndPauseTest {
     @Test
     void saveWaitsForThePauseAndIs404() {
         CompletableFuture<Void> save = transactionTemplate.execute(status -> {
-            jdbcTemplate.update("UPDATE listings SET status = 'PAUSED' WHERE id = ?", id);
+            jdbcTemplate.update("UPDATE listings SET status = 'PAUSED', pause_reason = 'ADMIN' WHERE id = ?", id);
             CompletableFuture<Void> waiting = CompletableFuture.runAsync(() -> wishlistService.save(USER, id));
             // Still waiting for the row, the pause has not committed
             assertThrows(TimeoutException.class, () -> waiting.get(1, TimeUnit.SECONDS));

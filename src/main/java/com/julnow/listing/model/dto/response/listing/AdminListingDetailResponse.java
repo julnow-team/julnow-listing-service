@@ -7,6 +7,7 @@ import java.util.List;
 import com.julnow.listing.model.PriceUnit;
 import com.julnow.listing.model.listing.FlagLevel;
 import com.julnow.listing.model.listing.ListingStatus;
+import com.julnow.listing.model.listing.PauseReason;
 
 // GET /api/admin/listings/{id}, see docs/api-contract.md "Listings (T38)"
 public record AdminListingDetailResponse(
@@ -17,6 +18,7 @@ public record AdminListingDetailResponse(
         String category,
         String subcategory,
         ListingStatus status,
+        PauseReason pauseReason,
         BigDecimal price,
         PriceUnit priceUnit,
         String province,

@@ -16,7 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 // Lets another JulNow service call /internal/** with the shared secret.
-// No secret or a wrong one stays anonymous, so the security rule answers 401
+// No secret or a wrong one stays anonymous, so the security rule answers 403
 public class InternalSecretFilter extends OncePerRequestFilter {
 
     public static final String INTERNAL_SECRET = "X-Internal-Secret";

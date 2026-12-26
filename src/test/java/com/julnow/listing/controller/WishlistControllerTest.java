@@ -302,7 +302,9 @@ class WishlistControllerTest {
 
     // The test is one transaction, so MyBatis would answer the next read from its cache
     private void setStatus(long id, String status) {
-        jdbcTemplate.update("UPDATE listings SET status = ? WHERE id = ?", status, id);
+        jdbcTemplate.update("""
+                UPDATE listings SET status = ?, pause_reason = CASE WHEN ? = 'PAUSED' THEN 'ADMIN' END
+                WHERE id = ?""", status, status, id);
         sqlSession.clearCache();
     }
 

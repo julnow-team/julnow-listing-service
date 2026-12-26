@@ -9,6 +9,7 @@
         <result property="category" column="category"/>
         <result property="subcategory" column="subcategory"/>
         <result property="status" column="status"/>
+        <result property="pauseReason" column="pause_reason"/>
         <result property="price" column="price"/>
         <result property="priceUnit" column="price_unit"/>
         <result property="province" column="province"/>
@@ -111,6 +112,7 @@
                c.code AS category,
                s.code AS subcategory,
                l.status,
+               l.pause_reason,
                l.price,
                l.price_unit,
                l.province,
@@ -151,6 +153,12 @@
         ORDER BY p.sort_order
     </select>
 
+    <select id="findOwnerId" resultType="long">
+        SELECT owner_id
+        FROM listings
+        WHERE id = #{id}
+    </select>
+
     <select id="lockStatus" resultType="com.julnow.listing.model.listing.ListingStatus">
         SELECT status
         FROM listings
@@ -160,7 +168,7 @@
 
     <update id="updateStatus">
         UPDATE listings
-        SET status = #{status}, updated_at = NOW()
+        SET status = #{status}, pause_reason = #{pauseReason,jdbcType=VARCHAR}, updated_at = NOW()
         WHERE id = #{id}
     </update>
 

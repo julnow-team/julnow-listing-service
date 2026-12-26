@@ -23,6 +23,9 @@ public class AdminListingDetail {
 
     private ListingStatus status;
 
+    // Only for PAUSED
+    private PauseReason pauseReason;
+
     private BigDecimal price;
 
     private PriceUnit priceUnit;
@@ -75,6 +78,10 @@ public class AdminListingDetail {
 
     public ListingStatus getStatus() {
         return status;
+    }
+
+    public PauseReason getPauseReason() {
+        return pauseReason;
     }
 
     public BigDecimal getPrice() {

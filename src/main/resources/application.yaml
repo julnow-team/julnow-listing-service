@@ -32,8 +32,11 @@ mybatis:
     map-underscore-to-camel-case: true
 
 julnow:
+  auth-service:
+    # Asked for the owner's plan and listing limit
+    url: ${AUTH_SERVICE_URL:http://localhost:8081}
   internal:
-    # Shared with booking-service. No default, the service does not start without it (dev profile has its own)
+    # Shared with auth-service and booking-service. No default, the service does not start without it (dev profile has its own)
     secret: ${INTERNAL_API_SECRET}
   photos:
     # Uploaded photos. Copy this folder together with the database

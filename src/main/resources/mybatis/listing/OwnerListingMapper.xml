@@ -12,6 +12,7 @@
     <resultMap id="myListingResult" type="com.julnow.listing.model.listing.MyListing"
                extends="com.julnow.listing.mapper.listing.ListingMapper.listingDetailResult">
         <result property="status" column="status"/>
+        <result property="pauseReason" column="pause_reason"/>
         <result property="contactName" column="contact_name"/>
         <result property="contactPhone" column="contact_phone"/>
         <result property="contactEmail" column="contact_email"/>
@@ -64,6 +65,7 @@
                c.code AS category,
                s.code AS subcategory,
                l.status,
+               l.pause_reason,
                l.price,
                l.price_unit,
                l.discount_type,
@@ -101,6 +103,7 @@
                c.code AS category,
                s.code AS subcategory,
                l.status,
+               l.pause_reason,
                l.price,
                l.price_unit,
                l.discount_type,

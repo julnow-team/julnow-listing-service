@@ -38,16 +38,18 @@ class ListingSeederTest {
         seeder.run(null);
         seeder.run(null);
 
-        assertEquals(13, count("listings"));
-        assertEquals(9, count("listings WHERE status = 'ACTIVE'"));
-        assertEquals(8, count("property_details"));
-        assertEquals(3, count("vehicle_details"));
-        assertEquals(32, count("listing_photos"));
+        assertEquals(18, count("listings"));
+        assertEquals(14, count("listings WHERE status = 'ACTIVE'"));
+        assertEquals(5, count("listings WHERE status = 'ACTIVE' AND owner_id = 1002"));
+        assertEquals(1, count("listings WHERE status = 'PAUSED' AND pause_reason = 'ADMIN'"));
+        assertEquals(11, count("property_details"));
+        assertEquals(5, count("vehicle_details"));
+        assertEquals(47, count("listing_photos"));
         assertEquals(3, count("listing_flags"));
     }
 
     @Test
-    void tableWithAListingGetsOnlyTheFlaggedOnes() {
+    void tableWithAListingGetsOnlyTheExtraOnes() {
         long id = TestListings.insert(jdbcTemplate, "ROOM", "My own room", "ACTIVE", 1);
         String before = rowOf(id);
         ListingSeeder seeder = new ListingSeeder(jdbcTemplate);
@@ -55,7 +57,7 @@ class ListingSeederTest {
         seeder.run(null);
         seeder.run(null);
 
-        assertEquals(3, count("listings"));
+        assertEquals(8, count("listings"));
         assertEquals(2, count("listings WHERE status = 'PENDING_REVIEW'"));
         assertEquals(3, count("listing_flags"));
         assertEquals(before, rowOf(id));
@@ -68,7 +70,7 @@ class ListingSeederTest {
 
         new ListingSeeder(jdbcTemplate).run(null);
 
-        assertEquals(2, count("listings"));
+        assertEquals(7, count("listings"));
         assertEquals(0, count("listing_flags WHERE listing_id = " + condo));
         assertEquals(2, count("listing_flags"));
     }

@@ -7,6 +7,9 @@ public class MyListing extends ListingDetail {
 
     private ListingStatus status;
 
+    // Only for PAUSED
+    private PauseReason pauseReason;
+
     private String contactName;
 
     private String contactPhone;
@@ -25,6 +28,10 @@ public class MyListing extends ListingDetail {
 
     public ListingStatus getStatus() {
         return status;
+    }
+
+    public PauseReason getPauseReason() {
+        return pauseReason;
     }
 
     public String getContactName() {

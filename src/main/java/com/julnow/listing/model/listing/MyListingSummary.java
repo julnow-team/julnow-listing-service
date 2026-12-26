@@ -7,6 +7,9 @@ public class MyListingSummary extends ListingSummary {
 
     private ListingStatus status;
 
+    // Only for PAUSED
+    private PauseReason pauseReason;
+
     private ModerationLog moderation;
 
     private Instant updatedAt;
@@ -16,6 +19,10 @@ public class MyListingSummary extends ListingSummary {
 
     public ListingStatus getStatus() {
         return status;
+    }
+
+    public PauseReason getPauseReason() {
+        return pauseReason;
     }
 
     public ModerationLog getModeration() {
