@@ -183,7 +183,7 @@ class AdminListingMapperTest {
         long id = insert("ROOM", "Room", ListingStatus.PENDING_REVIEW, 5);
         long other = insert("ROOM", "Other", ListingStatus.PENDING_REVIEW, 5);
 
-        adminListingMapper.updateStatus(id, ListingStatus.ACTIVE);
+        adminListingMapper.updateStatus(id, ListingStatus.ACTIVE, null);
 
         assertEquals(ListingStatus.ACTIVE, adminListingMapper.lockStatus(id).orElseThrow());
         assertEquals(ListingStatus.PENDING_REVIEW, adminListingMapper.lockStatus(other).orElseThrow());

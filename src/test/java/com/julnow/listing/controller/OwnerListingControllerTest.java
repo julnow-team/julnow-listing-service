@@ -2,6 +2,8 @@ package com.julnow.listing.controller;
 
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -24,12 +26,15 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.julnow.listing.TestListings;
+import com.julnow.listing.client.AuthClient;
+import com.julnow.listing.client.OwnerPlan;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -53,8 +58,13 @@ class OwnerListingControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @MockitoBean
+    private AuthClient authClient;
+
     @BeforeEach
     void hideExisting() {
+        when(authClient.getPlan(anyLong()))
+                .thenAnswer(call -> new OwnerPlan(call.getArgument(0), "ACTIVE", 100));
         TestListings.hideExisting(jdbcTemplate);
     }
 

@@ -8,15 +8,16 @@ public final class TestListings {
     private TestListings() {
     }
 
-    // daysAgo sets created_at, 0 is the newest
+    // daysAgo sets created_at, 0 is the newest. A PAUSED one was paused by an admin
     public static long insert(JdbcTemplate jdbcTemplate, String subcategory, String title, String status, int daysAgo) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO listings (owner_id, subcategory_id, title, description, price, price_unit,
-                                      province, area, contact_phone, status, created_at)
+                                      province, area, contact_phone, status, pause_reason, created_at)
                 SELECT 7, id, ?, 'Test description', 250, default_price_unit,
-                       'Phnom Penh', 'BKK1', '012345678', ?, NOW() - make_interval(days => ?)
+                       'Phnom Penh', 'BKK1', '012345678', ?, CASE WHEN ? = 'PAUSED' THEN 'ADMIN' END,
+                       NOW() - make_interval(days => ?)
                 FROM subcategories WHERE code = ?
-                RETURNING id""", Long.class, title, status, daysAgo, subcategory);
+                RETURNING id""", Long.class, title, status, status, daysAgo, subcategory);
     }
 
     public static void addPhoto(JdbcTemplate jdbcTemplate, long listingId, String url, int sortOrder) {
@@ -41,6 +42,6 @@ public final class TestListings {
 
     // Hides the listings already in the local database, so a test sees only its own
     public static void hideExisting(JdbcTemplate jdbcTemplate) {
-        jdbcTemplate.update("UPDATE listings SET status = 'PAUSED' WHERE status = 'ACTIVE'");
+        jdbcTemplate.update("UPDATE listings SET status = 'PAUSED', pause_reason = 'ADMIN' WHERE status = 'ACTIVE'");
     }
 }

@@ -41,7 +41,9 @@ import com.julnow.listing.model.listing.ListingFlag;
 import com.julnow.listing.model.listing.ListingStats;
 import com.julnow.listing.model.listing.ListingStatus;
 import com.julnow.listing.model.listing.ModerationAction;
+import com.julnow.listing.model.listing.PauseReason;
 import com.julnow.listing.service.service.AdminListingService;
+import com.julnow.listing.service.service.PlanLimitService;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -58,12 +60,14 @@ public class AdminListingServiceImpl implements AdminListingService {
 
     private final AdminListingMapper adminListingMapper;
     private final ModerationMapper moderationMapper;
+    private final PlanLimitService planLimitService;
     private final ObjectMapper objectMapper;
 
     public AdminListingServiceImpl(AdminListingMapper adminListingMapper, ModerationMapper moderationMapper,
-                                   ObjectMapper objectMapper) {
+                                   PlanLimitService planLimitService, ObjectMapper objectMapper) {
         this.adminListingMapper = adminListingMapper;
         this.moderationMapper = moderationMapper;
+        this.planLimitService = planLimitService;
         this.objectMapper = objectMapper;
     }
 
@@ -127,13 +131,24 @@ public class AdminListingServiceImpl implements AdminListingService {
         ModerationAction action = parseAction(request.action());
         String reason = checkReason(action, request.reason());
 
+        // APPROVE adds an ACTIVE listing. The owner lock comes before the row lock, or it can deadlock with reinstate
+        Long ownerId = null;
+        if (action == ModerationAction.APPROVE) {
+            ownerId = adminListingMapper.findOwnerId(id).orElseThrow(AdminListingServiceImpl::notFound);
+            planLimitService.lockOwner(ownerId);
+        }
+
         // A second admin waits here and then reads the new status
         ListingStatus status = adminListingMapper.lockStatus(id).orElseThrow(AdminListingServiceImpl::notFound);
         if (!action.isAllowedFrom(status)) {
             throw new ApiException(HttpStatus.CONFLICT, "STATUS_INVALID",
                     "This action is not allowed for the current status");
         }
-        adminListingMapper.updateStatus(id, action.getNewStatus());
+        if (action == ModerationAction.APPROVE) {
+            planLimitService.check(ownerId);
+        }
+        PauseReason pauseReason = action == ModerationAction.PAUSE ? PauseReason.ADMIN : null;
+        adminListingMapper.updateStatus(id, action.getNewStatus(), pauseReason);
         moderationMapper.resolveFlags(id);
         moderationMapper.insertLog(id, adminId, action, reason);
         return loadDetail(id);
@@ -251,6 +266,7 @@ public class AdminListingServiceImpl implements AdminListingService {
                 listing.getCategory(),
                 listing.getSubcategory(),
                 listing.getStatus(),
+                listing.getPauseReason(),
                 listing.getPrice(),
                 listing.getPriceUnit(),
                 listing.getProvince(),

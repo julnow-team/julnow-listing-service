@@ -8,6 +8,7 @@ import com.julnow.listing.model.PriceUnit;
 import com.julnow.listing.model.listing.AmountType;
 import com.julnow.listing.model.listing.Availability;
 import com.julnow.listing.model.listing.ListingStatus;
+import com.julnow.listing.model.listing.PauseReason;
 
 // One own listing in any status, see docs/api-contract.md "Owner listings"
 public record MyListingDetailResponse(
@@ -17,6 +18,7 @@ public record MyListingDetailResponse(
         String category,
         String subcategory,
         ListingStatus status,
+        PauseReason pauseReason,
         BigDecimal price,
         PriceUnit priceUnit,
         AmountType discountType,

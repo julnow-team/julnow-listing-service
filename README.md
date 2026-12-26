@@ -41,7 +41,10 @@ Checks:
 - Swagger: http://localhost:8082/swagger-ui/index.html
 
 `bootRun` uses the `dev` profile. On an empty database it adds demo listings (`config/ListingSeeder`).
-It also adds two listings with flags for the admin review, each only when its title is not there yet.
+It also adds two listings with flags for the admin review and five live listings of the second demo owner (1002, to show the
+plan limit), each only when its title is not there yet.
+
+Approving, creating and resubmitting a listing asks auth-service for the owner's plan. Without auth-service they answer 503.
 
 ## Settings (all optional in dev)
 
@@ -52,9 +55,10 @@ It also adds two listings with flags for the admin review, each only when its ti
 | `DB_USERNAME` | `julnow` |
 | `DB_PASSWORD` | `julnow_dev_password` |
 | `PHOTOS_DIR` | `./uploads` |
+| `AUTH_SERVICE_URL` | `http://localhost:8081` |
 | `INTERNAL_API_SECRET` | none, only the `dev` profile has one (`bootRun` uses it) |
 
-`INTERNAL_API_SECRET` is the shared secret for `/internal/**` (header `X-Internal-Secret`, at least 32 bytes). booking-service needs the same text.
+`INTERNAL_API_SECRET` is the shared secret for `/internal/**` (header `X-Internal-Secret`, at least 32 bytes). auth-service and booking-service need the same text.
 Without it and without the `dev` profile the service does not start.
 
 ## Photos

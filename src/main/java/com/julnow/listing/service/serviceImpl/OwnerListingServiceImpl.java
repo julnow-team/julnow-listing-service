@@ -27,6 +27,7 @@ import com.julnow.listing.model.listing.MyListing;
 import com.julnow.listing.model.listing.MyListingSummary;
 import com.julnow.listing.model.listing.OwnListingState;
 import com.julnow.listing.service.service.OwnerListingService;
+import com.julnow.listing.service.service.PlanLimitService;
 
 @Service
 public class OwnerListingServiceImpl implements OwnerListingService {
@@ -37,8 +38,11 @@ public class OwnerListingServiceImpl implements OwnerListingService {
 
     private final OwnerListingMapper ownerListingMapper;
 
-    public OwnerListingServiceImpl(OwnerListingMapper ownerListingMapper) {
+    private final PlanLimitService planLimitService;
+
+    public OwnerListingServiceImpl(OwnerListingMapper ownerListingMapper, PlanLimitService planLimitService) {
         this.ownerListingMapper = ownerListingMapper;
+        this.planLimitService = planLimitService;
     }
 
     @Override
@@ -66,6 +70,8 @@ public class OwnerListingServiceImpl implements OwnerListingService {
             throw invalid("subcategory: is not available");
         }
         check(request, type);
+        // Only an early answer for the owner, APPROVE checks again
+        planLimitService.check(ownerId);
 
         Long id = ownerListingMapper.insert(ownerId, type.getSubcategoryId(), priceUnit(request, type), request);
         saveDetails(id, request);
@@ -99,10 +105,11 @@ public class OwnerListingServiceImpl implements OwnerListingService {
     @Override
     @Transactional
     public MyListingDetailResponse resubmit(Long ownerId, Long id) {
-        lockStatus(ownerId, id);
-        if (ownerListingMapper.resubmit(id, ownerId) == 0) {
+        if (lockStatus(ownerId, id) != ListingStatus.CHANGES_REQUESTED) {
             throw statusInvalid();
         }
+        planLimitService.check(ownerId);
+        ownerListingMapper.resubmit(id, ownerId);
         return loadDetail(ownerId, id);
     }
 
@@ -173,6 +180,7 @@ public class OwnerListingServiceImpl implements OwnerListingService {
                 listing.getCategory(),
                 listing.getSubcategory(),
                 listing.getStatus(),
+                listing.getPauseReason(),
                 listing.getPrice(),
                 listing.getPriceUnit(),
                 listing.getDiscountType(),
@@ -199,6 +207,7 @@ public class OwnerListingServiceImpl implements OwnerListingService {
                 listing.getCategory(),
                 listing.getSubcategory(),
                 listing.getStatus(),
+                listing.getPauseReason(),
                 listing.getPrice(),
                 listing.getPriceUnit(),
                 listing.getDiscountType(),

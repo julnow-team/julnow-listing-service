@@ -2,9 +2,11 @@
 -- owner_id 1001 and 1002 are the demo owners in auth-service (DemoUserSeeder).
 
 INSERT INTO listings (owner_id, subcategory_id, title, description, price, price_unit, discount_type, discount_value,
-                      fee_type, fee_value, max_guests, province, area, address, latitude, longitude, status, created_at)
+                      fee_type, fee_value, max_guests, province, area, address, latitude, longitude, status,
+                      pause_reason, created_at)
 SELECT 1001, s.id, v.title, v.description, v.price, s.default_price_unit, v.discount_type, v.discount_value,
        v.fee_type, v.fee_value, v.max_guests, v.province, v.area, v.address, v.latitude, v.longitude, v.status,
+       CASE WHEN v.status = 'PAUSED' THEN 'ADMIN' END,
        NOW() - make_interval(hours => v.hours_ago)
 FROM (VALUES
     ('ROOM', 'Studio room near AEON Mall', 'Quiet room with a balcony, 5 minutes to AEON Mall. Water and Wifi included.',
